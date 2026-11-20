@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import FavoriteButton from "@/components/products/favorite-button";
 import Icon from "@/components/ui/icon";
 import { useCart } from "@/hooks/use-cart";
 import { ROUTES } from "@/lib/constants";
@@ -54,6 +55,9 @@ export default function ProductCard({ product }: { product: Product }) {
           )}
         </div>
       </Link>
+
+      {/* Bağlantının dışında: buton içinde buton/bağlantı olmasın. */}
+      <FavoriteButton product={product} />
 
       <div className="product-card__content">
         <span className="product-card__category">

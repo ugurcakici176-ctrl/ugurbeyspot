@@ -1,0 +1,13 @@
+/* Ürün detayına eklenen küçük parçalar (global .product-detail* sınıflarına ek). */
+
+.secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.secondary > :global(.favorite-button--inline) {
+  min-height: 46px;
+}

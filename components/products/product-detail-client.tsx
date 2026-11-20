@@ -6,10 +6,16 @@ import {
   type FormEvent,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
+import FavoriteButton from "@/components/products/favorite-button";
 import ProductCard from "@/components/products/product-card";
+import ProductGallery from "@/components/products/product-gallery";
+import ProductShare from "@/components/products/product-share";
+import ProductStickyBar from "@/components/products/product-sticky-bar";
+import RecentlyViewed from "@/components/products/recently-viewed";
 import SiteChrome from "@/components/site/site-chrome";
 import EmptyState from "@/components/ui/empty-state";
 import Icon from "@/components/ui/icon";
@@ -31,6 +37,8 @@ import {
   getDiscountPercent,
 } from "@/lib/utils";
 
+import detailStyles from "./product-detail.module.css";
+
 export default function ProductDetailClient({
   initialProduct,
 }: {
@@ -49,7 +57,7 @@ export default function ProductDetailClient({
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewMessage, setReviewMessage] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
-  const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -80,10 +88,6 @@ export default function ProductDetailClient({
     [product],
   );
 
-  const selectedImage =
-    orderedImages.find((image) => image.id === selectedImageId) ||
-    orderedImages[0];
-
   if (!product) {
     return (
       <SiteChrome>
@@ -108,6 +112,9 @@ export default function ProductDetailClient({
     product.price,
     product.compareAtPrice,
   );
+
+  const soldOut =
+    product.status === "sold_out" || product.stockStatus === "out_of_stock";
 
   const averageRating =
     reviews.length > 0
@@ -195,47 +202,12 @@ export default function ProductDetailClient({
           </div>
 
           <div className="product-detail__grid">
-            <div className="product-gallery">
-              <div className="product-gallery__main">
-                {selectedImage ? (
-                  <img
-                    src={selectedImage.url}
-                    alt={selectedImage.alt || product.title}
-                  />
-                ) : (
-                  <span className="product-placeholder product-placeholder--large">
-                    <Icon name="package" size={54} />
-                  </span>
-                )}
-
-                <div className="product-gallery__badges">
-                  {product.isNew && <span className="badge">Yeni</span>}
-                  {discount > 0 && (
-                    <span className="badge badge--accent">%{discount}</span>
-                  )}
-                </div>
-              </div>
-
-              {orderedImages.length > 1 && (
-                <div className="product-gallery__thumbs">
-                  {orderedImages.map((image) => (
-                    <button
-                      type="button"
-                      key={image.id}
-                      className={
-                        selectedImage?.id === image.id ? "is-active" : ""
-                      }
-                      onClick={() => setSelectedImageId(image.id)}
-                    >
-                      <img
-                        src={image.url}
-                        alt={image.alt || product.title}
-                      />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <ProductGallery
+              product={product}
+              images={orderedImages}
+              discount={discount}
+              soldOut={soldOut}
+            />
 
             <div className="product-detail__content">
               <span className="product-detail__category">
@@ -263,14 +235,11 @@ export default function ProductDetailClient({
                     : "Stokta Yok"}
               </div>
 
-              <div className="product-detail__actions">
+              <div className="product-detail__actions" ref={actionsRef}>
                 <button
                   type="button"
                   className="button button--dark button--block"
-                  disabled={
-                    product.status === "sold_out" ||
-                    product.stockStatus === "out_of_stock"
-                  }
+                  disabled={soldOut}
                   onClick={() => {
                     const firstImage = [...product.images].sort(
                       (a, b) => a.sortOrder - b.sortOrder,
@@ -286,10 +255,11 @@ export default function ProductDetailClient({
                   }}
                 >
                   <Icon name="shopping-bag" size={20} />
-                  {product.status === "sold_out" ||
-                  product.stockStatus === "out_of_stock"
-                    ? "Stokta Yok"
-                    : "Sepete Ekle"}
+                  {product.status === "sold_out"
+                    ? "Satıldı"
+                    : soldOut
+                      ? "Stokta Yok"
+                      : "Sepete Ekle"}
                 </button>
 
                 {whatsappHref ? (
@@ -323,6 +293,11 @@ export default function ProductDetailClient({
                     Hemen Ara
                   </a>
                 )}
+
+                <div className={detailStyles.secondary}>
+                  <FavoriteButton product={product} variant="inline" />
+                  <ProductShare product={product} />
+                </div>
               </div>
             </div>
           </div>
@@ -475,8 +450,18 @@ export default function ProductDetailClient({
               </div>
             </section>
           )}
+
+          <RecentlyViewed product={product} />
         </div>
       </section>
+
+      <ProductStickyBar
+        product={product}
+        soldOut={soldOut}
+        phone={settings.contact.phone}
+        whatsapp={settings.contact.whatsapp}
+        targetRef={actionsRef}
+      />
     </SiteChrome>
   );
 }

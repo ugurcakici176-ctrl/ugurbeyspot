@@ -1,0 +1,142 @@
+/* Paylaş butonu ve menüsü. */
+
+.root {
+  --ink: #181817;
+  --muted: #6b6b63;
+  --paper: #f8f7f3;
+  --line: rgba(24, 24, 23, .12);
+  --gold: #e2b100;
+  --gold-deep: #8a6a00;
+  --gold-wash: #fff8dc;
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+
+  position: relative;
+  display: inline-flex;
+}
+
+.trigger {
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition: border-color .25s ease, background-color .25s ease, transform .35s var(--ease-out);
+}
+
+.trigger:hover {
+  border-color: rgba(226, 177, 0, .6);
+  background: var(--gold-wash);
+}
+
+.trigger:active {
+  transform: scale(.97);
+}
+
+.trigger[aria-expanded="true"] {
+  border-color: var(--ink);
+}
+
+.trigger:focus-visible,
+.option:focus-visible {
+  outline: 3px solid rgba(226, 177, 0, .55);
+  outline-offset: 2px;
+}
+
+.popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 10px);
+  right: 0;
+  width: max-content;
+  min-width: 232px;
+  max-width: calc(100vw - 32px);
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 24px 60px -28px rgba(24, 24, 23, .45), 0 2px 6px rgba(24, 24, 23, .06);
+  transform-origin: top right;
+  animation: popIn .32s var(--ease-out) both;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px 6px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 650;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .2s ease;
+}
+
+.option:hover {
+  background: #fff;
+}
+
+.optionIcon {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--gold-deep);
+}
+
+.optionIconWa {
+  color: #128c4a;
+}
+
+.optionIconFb {
+  color: #1d4fa8;
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.popoverLeft {
+  right: auto;
+  left: 0;
+  transform-origin: top left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover {
+    animation: none;
+  }
+
+  .trigger {
+    transition: none;
+  }
+}

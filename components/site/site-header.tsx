@@ -17,8 +17,10 @@ import {
 } from "next/navigation";
 
 import QuickQuoteModal from "@/components/site/quick-quote-modal";
+import SiteSearch from "@/components/site/site-search";
 import Icon from "@/components/ui/icon";
 import { useCart } from "@/hooks/use-cart";
+import { useFavorites } from "@/hooks/use-favorites";
 import { useGlobalSiteSettings } from "@/hooks/use-global-site-settings";
 import { usePublicSession } from "@/hooks/use-public-session";
 import { BRAND_ASSETS } from "@/lib/branding";
@@ -115,7 +117,9 @@ export default function SiteHeader({
   const pathname = usePathname();
   const router = useRouter();
 
-  const { totalCount } = useCart();
+    const { totalCount } = useCart();
+  const { count: favoriteCount } = useFavorites();
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const {
     settings: globalSettings,
@@ -362,6 +366,27 @@ export default function SiteHeader({
     };
   }, [pathname, navigation, resetIndicator]);
 
+    /* ⌘K / Ctrl+K veya "/" ile arama. */
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent): void {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target?.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "");
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      } else if (event.key === "/" && !typing) {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    }
+
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
   function closeNavigation(): void {
     setMobileOpen(false);
     setAccountOpen(false);
@@ -547,7 +572,44 @@ export default function SiteHeader({
             })}
           </nav>
 
-          <div className="site-header__actions">
+                    <div className="site-header__actions">
+            <button
+              type="button"
+              className="header-search-trigger"
+              onClick={() => {
+                closeNavigation();
+                setSearchOpen(true);
+              }}
+              aria-label="Ürün ara"
+            >
+              <Icon
+                name="search"
+                size={17}
+              />
+              <span>Ürün ara</span>
+              <kbd>⌘K</kbd>
+            </button>
+
+            <Link
+              href="/favoriler"
+              prefetch={false}
+              className="header-icon-button"
+              aria-label={
+                favoriteCount > 0
+                  ? `Favoriler, ${favoriteCount} ürün`
+                  : "Favoriler"
+              }
+              onClick={closeNavigation}
+            >
+              <Icon
+                name="heart"
+                size={18}
+              />
+              {favoriteCount > 0 && (
+                <strong>{favoriteCount}</strong>
+              )}
+            </Link>
+
             <Link
               href={ROUTES.cart}
               prefetch={false}
@@ -870,6 +932,24 @@ export default function SiteHeader({
 
           <div className="mobile-auth-panel">
             <Link
+              href="/favoriler"
+              prefetch={false}
+              className="button button--ghost mobile-favorites-link"
+              onClick={closeNavigation}
+            >
+              <Icon
+                name="heart"
+                size={18}
+              />
+              Favorilerim
+              {favoriteCount > 0 && (
+                <strong>
+                  {favoriteCount}
+                </strong>
+              )}
+            </Link>
+
+            <Link
               href={ROUTES.cart}
               prefetch={false}
               className="button button--ghost"
@@ -1020,6 +1100,11 @@ export default function SiteHeader({
           </div>
         </div>
       </div>
+
+            <SiteSearch
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+      />
 
       <QuickQuoteModal
         open={quoteOpen}

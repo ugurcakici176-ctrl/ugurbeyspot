@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import ProductCard from "@/components/products/product-card";
+import ProductAlertCta from "@/components/site/product-alert-cta";
 import SiteChrome from "@/components/site/site-chrome";
 import EmptyState from "@/components/ui/empty-state";
 import Icon from "@/components/ui/icon";
@@ -101,6 +102,9 @@ export default function ProductsPageClient({
       });
   }, [products, categoryId, search, sort]);
 
+  const selectedCategoryName =
+    categories.find((item) => item.id === categoryId)?.name;
+
   return (
     <SiteChrome>
       <section className="page-hero page-hero--products">
@@ -166,17 +170,32 @@ export default function ProductsPageClient({
           </div>
 
           {visibleProducts.length > 0 ? (
-            <div className="product-grid">
-              {visibleProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
+            <>
+              <div className="product-grid">
+                {visibleProducts.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+
+              <ProductAlertCta
+                variant="banner"
+                defaultCategory={selectedCategoryName}
+              />
+            </>
           ) : (
-            <EmptyState
-              icon="search"
-              title="Aradığınız ürün bulunamadı"
-              description="Arama kelimenizi veya kategori filtrenizi değiştirin."
-            />
+            <>
+              <EmptyState
+                icon="search"
+                title="Aradığınız ürün bulunamadı"
+                description="Arama kelimenizi veya kategori filtrenizi değiştirin."
+              />
+
+              <ProductAlertCta
+                variant="inline"
+                defaultCategory={selectedCategoryName}
+                defaultQuery={search.trim()}
+              />
+            </>
           )}
         </div>
       </section>

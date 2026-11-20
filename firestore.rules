@@ -726,6 +726,98 @@ service cloud.firestore {
     }
 
     // ────────────────────────────────────────
+    // PRODUCT ALERTS (Ürün Talepleri — "Aradığını bulamadın mı?")
+    // ────────────────────────────────────────
+
+    function validProductAlertCreate() {
+      let data = request.resource.data;
+
+      return data.keys().hasAll([
+        "fullName", "phone", "category", "description",
+        "status", "createdAt", "updatedAt"
+      ])
+      && data.keys().hasOnly([
+        "customerUid", "customerEmail", "fullName", "phone", "district",
+        "category", "categoryId", "description", "maxBudget", "sourcePage",
+        "status", "createdAt", "updatedAt"
+      ])
+      && data.fullName is string
+      && data.fullName.size() >= 2
+      && data.fullName.size() <= 100
+      && data.phone is string
+      && data.phone.size() >= 7
+      && data.phone.size() <= 30
+      && data.category is string
+      && data.category.size() >= 1
+      && data.category.size() <= 80
+      && data.description is string
+      && data.description.size() >= 5
+      && data.description.size() <= 1000
+      && data.status == "new"
+      && (data.createdAt is timestamp || (data.createdAt is string && data.createdAt.size() <= 40))
+      && (data.updatedAt is timestamp || (data.updatedAt is string && data.updatedAt.size() <= 40))
+      && (
+        !("customerUid" in data)
+        || (
+          isSignedIn()
+          && data.customerUid is string
+          && data.customerUid == request.auth.uid
+        )
+      )
+      && (
+        !("customerEmail" in data)
+        || (
+          isSignedIn()
+          && request.auth.token.email is string
+          && data.customerEmail == request.auth.token.email
+        )
+      )
+      && (
+        !("district" in data)
+        || (data.district is string && data.district.size() <= 120)
+      )
+      && (
+        !("categoryId" in data)
+        || (data.categoryId is string && data.categoryId.size() <= 128)
+      )
+      && (
+        !("maxBudget" in data)
+        || (
+          (data.maxBudget is int || data.maxBudget is float)
+          && data.maxBudget > 0
+          && data.maxBudget <= 100000000
+        )
+      )
+      && (
+        !("sourcePage" in data)
+        || (data.sourcePage is string && data.sourcePage.size() <= 200)
+      );
+    }
+
+    match /product_alerts/{alertId} {
+      // Herkes (anonim dahil) ürün talebi bırakabilir.
+      allow create: if validProductAlertCreate();
+
+      // Kişisel veri: yalnız admin okur.
+      allow get, list: if isActiveAdmin();
+
+      // Admin yalnız durum / not / güncelleme zamanını değiştirir.
+      allow update: if isActiveAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["status", "adminNote", "updatedAt"])
+        && request.resource.data.status in ["new", "contacted", "matched", "closed"]
+        && (
+          !("adminNote" in request.resource.data)
+          || (
+            request.resource.data.adminNote is string
+            && request.resource.data.adminNote.size() <= 1200
+          )
+        );
+
+      allow delete: if isManagerAdmin();
+    }
+
+    // ────────────────────────────────────────
     // QUOTE REQUESTS (Hızlı Teklifler)
     // ────────────────────────────────────────
 

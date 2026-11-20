@@ -52,6 +52,7 @@ export const ROUTES = {
   adminMessages: "/admin/mesajlar",
   adminQuoteRequests: "/admin/hizli-teklifler",
   adminSellRequests: "/admin/satis-talepleri",
+  adminProductAlerts: "/admin/urun-talepleri",
   adminReviews: "/admin/yorumlar",
   adminSettings: "/admin/ayarlar",
   adminSeo: "/admin/seo",

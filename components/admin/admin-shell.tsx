@@ -110,6 +110,13 @@ const NAV_ITEMS: readonly AdminNavigationItem[] = [
     group: "commerce",
   },
   {
+    href: ROUTES.adminProductAlerts,
+    label: "Ürün Talepleri",
+    description: "Aranan ürün haber listesi",
+    icon: "bell",
+    group: "commerce",
+  },
+  {
     href: ROUTES.adminHomepage,
     label: "Ana Sayfa",
     description:

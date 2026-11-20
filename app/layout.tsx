@@ -17,6 +17,7 @@ import "./globals.css";
 import "./legal.css";
 import "./control-center-runtime.css";
 import "./header-premium.css";
+import "./features.css";
 
 function absoluteUrl(pathOrUrl: string): string {
   return new URL(pathOrUrl, SITE_URL).toString();
