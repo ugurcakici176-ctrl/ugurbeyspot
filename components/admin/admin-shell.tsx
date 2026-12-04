@@ -157,6 +157,13 @@ const NAV_ITEMS: readonly AdminNavigationItem[] = [
     group: "communication",
   },
   {
+    href: "/qr/afis",
+    label: "QR Afişi",
+    description: "Google yorum + Instagram QR",
+    icon: "star",
+    group: "communication",
+  },
+  {
     href: ROUTES.adminSettings,
     label: "Site Ayarları",
     description:
