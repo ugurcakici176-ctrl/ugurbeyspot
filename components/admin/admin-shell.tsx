@@ -117,6 +117,13 @@ const NAV_ITEMS: readonly AdminNavigationItem[] = [
     group: "commerce",
   },
   {
+    href: ROUTES.adminMovingRequests,
+    label: "Nakliye Talepleri",
+    description: "Taşıma talepleri ve fiyatlar",
+    icon: "map-pin",
+    group: "commerce",
+  },
+  {
     href: ROUTES.adminHomepage,
     label: "Ana Sayfa",
     description:

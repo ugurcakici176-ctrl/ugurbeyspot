@@ -6,6 +6,7 @@
  * NEXT_PUBLIC_GOOGLE_ADS_QUICK_QUOTE_LABEL=XXXXXXXXXXXX
  * NEXT_PUBLIC_GOOGLE_ADS_CONTACT_LABEL=XXXXXXXXXXXX
  * NEXT_PUBLIC_GOOGLE_ADS_SELL_REQUEST_LABEL=XXXXXXXXXXXX
+ * NEXT_PUBLIC_GOOGLE_ADS_MOVING_LABEL=XXXXXXXXXXXX     (nakliye talebi; yoksa hızlı teklif etiketi)
  * NEXT_PUBLIC_GOOGLE_ADS_PHONE_LABEL=XXXXXXXXXXXX      (telefon tıklaması)
  * NEXT_PUBLIC_GOOGLE_ADS_WHATSAPP_LABEL=XXXXXXXXXXXX   (WhatsApp tıklaması)
  *
@@ -21,7 +22,8 @@ import { normalizeTurkeyPhone } from "@/lib/utils";
 export type LeadFormName =
   | "quick_quote"
   | "contact"
-  | "sell_request";
+  | "sell_request"
+  | "moving_request";
 
 export interface LeadConversionInput {
   formName: LeadFormName;
@@ -62,6 +64,10 @@ const LABELS: Record<LeadFormName, string | undefined> = {
     process.env.NEXT_PUBLIC_GOOGLE_ADS_CONTACT_LABEL?.trim(),
   sell_request:
     process.env.NEXT_PUBLIC_GOOGLE_ADS_SELL_REQUEST_LABEL?.trim(),
+  // Ayrı bir Ads dönüşümü açılana kadar nakliye talebi hızlı teklif sayılır.
+  moving_request:
+    process.env.NEXT_PUBLIC_GOOGLE_ADS_MOVING_LABEL?.trim() ||
+    process.env.NEXT_PUBLIC_GOOGLE_ADS_QUICK_QUOTE_LABEL?.trim(),
 };
 
 function isBrowser(): boolean {

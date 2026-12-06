@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { getCategories } from "@/lib/categories";
+import { KONYA_DISTRICTS, MOVING_SERVICES } from "@/lib/moving-data";
 import { getProducts } from "@/lib/products";
 import { absoluteUrl } from "@/lib/site-url";
 
@@ -116,6 +117,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily",
       priority: 0.9,
     },
+    {
+      url: absoluteUrl("/nakliye"),
+      changeFrequency: "monthly",
+      priority: 0.9,
+    },
+    ...MOVING_SERVICES.map((service) => ({
+      url: absoluteUrl(`/nakliye/${service.slug}`),
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    })),
+    ...KONYA_DISTRICTS.map((district) => ({
+      url: absoluteUrl(`/nakliye/${district.slug}-evden-eve-nakliyat`),
+      changeFrequency: "monthly" as const,
+      priority: district.central ? 0.75 : 0.6,
+    })),
     {
       url: absoluteUrl("/hakkimizda"),
       changeFrequency: "monthly",

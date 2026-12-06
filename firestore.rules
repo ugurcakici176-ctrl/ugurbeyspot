@@ -818,6 +818,119 @@ service cloud.firestore {
     }
 
     // ────────────────────────────────────────
+    // MOVING REQUESTS (Nakliye Talepleri — /nakliye)
+    // ────────────────────────────────────────
+
+    function validMovingStop(stop) {
+      return stop is map
+        && stop.keys().hasAll(["district", "floor", "elevator"])
+        && stop.keys().hasOnly(["district", "city", "address", "floor", "elevator"])
+        && stop.district is string
+        && stop.district.size() <= 40
+        && stop.floor is int
+        && stop.floor >= -3
+        && stop.floor <= 40
+        && stop.elevator is bool
+        && (!("city" in stop) || (stop.city is string && stop.city.size() <= 60))
+        && (!("address" in stop) || (stop.address is string && stop.address.size() <= 160));
+    }
+
+    function validMovingRequestCreate() {
+      let data = request.resource.data;
+
+      return data.keys().hasAll([
+        "fullName", "phone", "service", "from", "to", "items", "extras",
+        "flexibleDate", "status", "createdAt", "updatedAt"
+      ])
+      && data.keys().hasOnly([
+        "customerUid", "customerEmail", "fullName", "phone", "service",
+        "from", "to", "homeSize", "furnishing", "items", "extras",
+        "moveDate", "flexibleDate", "timeSlot", "note", "estimate",
+        "sourcePage", "tracking", "status", "createdAt", "updatedAt"
+      ])
+      && data.fullName is string
+      && data.fullName.size() >= 2
+      && data.fullName.size() <= 100
+      && data.phone is string
+      && data.phone.size() >= 7
+      && data.phone.size() <= 30
+      && data["service"] in ["evden-eve", "parca-esya", "ofis", "sehirlerarasi"]
+      && validMovingStop(data["from"])
+      && validMovingStop(data["to"])
+      && data.items is map
+      && data.items.size() <= 30
+      && data.extras is list
+      && data.extras.size() <= 6
+      && data.flexibleDate is bool
+      && data.status == "new"
+      && (data.createdAt is timestamp || (data.createdAt is string && data.createdAt.size() <= 40))
+      && (data.updatedAt is timestamp || (data.updatedAt is string && data.updatedAt.size() <= 40))
+      && (
+        !("customerUid" in data)
+        || (
+          isSignedIn()
+          && data.customerUid is string
+          && data.customerUid == request.auth.uid
+        )
+      )
+      && (
+        !("customerEmail" in data)
+        || (
+          isSignedIn()
+          && request.auth.token.email is string
+          && data.customerEmail == request.auth.token.email
+        )
+      )
+      && (!("homeSize" in data) || (data.homeSize is string && data.homeSize.size() <= 10))
+      && (!("furnishing" in data) || (data.furnishing is string && data.furnishing.size() <= 10))
+      && (!("moveDate" in data) || (data.moveDate is string && data.moveDate.size() <= 10))
+      && (!("timeSlot" in data) || data.timeSlot in ["sabah", "ogle", "aksam", "farketmez"])
+      && (!("note" in data) || (data.note is string && data.note.size() <= 1000))
+      && (!("estimate" in data) || data.estimate is map)
+      && (!("sourcePage" in data) || (data.sourcePage is string && data.sourcePage.size() <= 200))
+      && (!("tracking" in data) || data.tracking is map);
+    }
+
+    match /moving_requests/{requestId} {
+      // Herkes (anonim dahil) nakliye talebi bırakabilir.
+      allow create: if validMovingRequestCreate();
+
+      // Kişisel veri: yalnız admin okur.
+      allow get, list: if isActiveAdmin();
+
+      // Admin yalnız durum / not / fiyat / plan / güncelleme zamanını değiştirir.
+      allow update: if isActiveAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["status", "adminNote", "quotedPrice", "scheduledAt", "updatedAt"])
+        && request.resource.data.status in ["new", "contacted", "quoted", "scheduled", "done", "cancelled"]
+        && (
+          !("adminNote" in request.resource.data)
+          || (
+            request.resource.data.adminNote is string
+            && request.resource.data.adminNote.size() <= 1200
+          )
+        )
+        && (
+          !("quotedPrice" in request.resource.data)
+          || request.resource.data.quotedPrice == null
+          || (
+            (request.resource.data.quotedPrice is int || request.resource.data.quotedPrice is float)
+            && request.resource.data.quotedPrice >= 0
+            && request.resource.data.quotedPrice <= 10000000
+          )
+        )
+        && (
+          !("scheduledAt" in request.resource.data)
+          || (
+            request.resource.data.scheduledAt is string
+            && request.resource.data.scheduledAt.size() <= 40
+          )
+        );
+
+      allow delete: if isManagerAdmin();
+    }
+
+    // ────────────────────────────────────────
     // QUOTE REQUESTS (Hızlı Teklifler)
     // ────────────────────────────────────────
 

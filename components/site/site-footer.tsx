@@ -81,6 +81,10 @@ export default function SiteFooter({
       href: ROUTES.sellItems,
     },
     {
+      label: "Nakliye",
+      href: ROUTES.moving,
+    },
+    {
       label: "Hakkımızda",
       href: ROUTES.about,
     },

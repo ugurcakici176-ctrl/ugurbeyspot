@@ -211,6 +211,14 @@
   }
 }
 
+/* "Nakliye" menüye eklenince 1240–1400 arası sığsın diye menü sıkılaşır. */
+@media (max-width: 1400px) {
+  .site-header .site-nav a {
+    padding: 10px 8px;
+    font-size: .84rem;
+  }
+}
+
 @media (max-width: 1240px) {
   .site-header .desktop-only,
   .site-header .site-nav {

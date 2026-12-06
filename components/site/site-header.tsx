@@ -55,6 +55,10 @@ const NAVIGATION = [
     href: ROUTES.sellItems,
   },
   {
+    label: "Nakliye",
+    href: ROUTES.moving,
+  },
+  {
     key: "about",
     href: ROUTES.about,
   },
