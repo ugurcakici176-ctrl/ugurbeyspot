@@ -14,6 +14,7 @@ import EmptyState from "@/components/ui/empty-state";
 import Icon from "@/components/ui/icon";
 import QuickQuoteModal from "@/components/site/quick-quote-modal";
 import SellItemModal from "@/components/site/sell-item-modal";
+import SnapSend from "@/components/home/snap-send";
 
 import {
   getBanners,
@@ -774,6 +775,8 @@ export default function HomePageClient({
                 </span>
               </a>
             </div>
+
+            <SnapSend />
           </div>
         </section>
 
