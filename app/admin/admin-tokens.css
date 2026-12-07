@@ -1,0 +1,183 @@
+/* =========================================================
+   UĞUR BEY SPOT — ADMIN TASARIM JETONLARI (design tokens)
+   Tüm admin yüzeyi .admin-root altında bu değişkenleri kullanır.
+   Yeni stil yazarken HAM RENK/ÖLÇÜ YAZMA → var(--a-*) kullan.
+   Belge: components/admin/ui/README.md
+========================================================= */
+
+.admin-root,
+.a-layer {
+  /* — Marka — */
+  --a-ink: #14130f;
+  --a-ink-2: #23211b;
+  --a-ink-3: #34312a;
+  --a-gold: #e2b100;
+  --a-gold-strong: #c99d00;
+  --a-gold-ink: #7d6000;
+  --a-gold-soft: #fbf3d1;
+  --a-gold-wash: #fdf9ea;
+
+  /* — Nötr (sıcak) — */
+  --a-bg: #f5f3ee;
+  --a-surface: #ffffff;
+  --a-surface-2: #faf9f6;
+  --a-surface-3: #f1eee7;
+  --a-surface-hover: #f7f5f0;
+  --a-text: #1b1a16;
+  --a-text-2: #4f4c44;
+  --a-muted: #77736a;
+  --a-subtle: #a19d93;
+  --a-border: rgba(20, 19, 15, 0.09);
+  --a-border-strong: rgba(20, 19, 15, 0.17);
+  --a-overlay: rgba(20, 19, 15, 0.42);
+
+  /* — Anlamsal — */
+  --a-success: #1d7a4b;
+  --a-success-soft: #e6f4ec;
+  --a-warn: #a35a00;
+  --a-warn-soft: #fdf0db;
+  --a-danger: #b5352d;
+  --a-danger-soft: #fbebe9;
+  --a-info: #2a5ca5;
+  --a-info-soft: #e9f0fb;
+  --a-neutral-soft: #efede7;
+
+  /* — Köşe — */
+  --a-r-xs: 6px;
+  --a-r-sm: 8px;
+  --a-r-md: 12px;
+  --a-r-lg: 16px;
+  --a-r-xl: 22px;
+  --a-r-pill: 999px;
+
+  /* — Gölge — */
+  --a-shadow-xs: 0 1px 2px rgba(20, 19, 15, 0.05);
+  --a-shadow-sm: 0 1px 2px rgba(20, 19, 15, 0.04), 0 2px 8px rgba(20, 19, 15, 0.04);
+  --a-shadow-md: 0 2px 4px rgba(20, 19, 15, 0.04), 0 10px 28px rgba(20, 19, 15, 0.07);
+  --a-shadow-lg: 0 4px 10px rgba(20, 19, 15, 0.05), 0 24px 60px rgba(20, 19, 15, 0.14);
+  --a-shadow-pop: 0 0 0 1px rgba(20, 19, 15, 0.06), 0 16px 48px rgba(20, 19, 15, 0.18);
+
+  /* — Boşluk (4px ızgara) — */
+  --a-s-1: 4px;
+  --a-s-2: 8px;
+  --a-s-3: 12px;
+  --a-s-4: 16px;
+  --a-s-5: 20px;
+  --a-s-6: 24px;
+  --a-s-7: 32px;
+  --a-s-8: 40px;
+  --a-s-9: 56px;
+
+  /* — Yazı — */
+  --a-font: Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --a-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --a-fs-2xs: 11px;
+  --a-fs-xs: 12px;
+  --a-fs-sm: 13px;
+  --a-fs-base: 14px;
+  --a-fs-md: 15px;
+  --a-fs-lg: 17px;
+  --a-fs-xl: 20px;
+  --a-fs-2xl: 24px;
+  --a-fs-3xl: 30px;
+  --a-fs-input: 14px;
+  --a-lh-tight: 1.2;
+  --a-lh: 1.5;
+
+  /* — Odak — */
+  --a-focus-ring: 0 0 0 3px rgba(226, 177, 0, 0.38);
+  --a-focus-border: #c99d00;
+
+  /* — Hareket — */
+  --a-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --a-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --a-dur-fast: 120ms;
+  --a-dur: 200ms;
+  --a-dur-slow: 320ms;
+
+  /* — Ölçüler — */
+  --a-control-h: 40px;
+  --a-control-h-sm: 32px;
+  --a-touch: 44px;
+  --a-sidebar-w: 256px;
+  --a-sidebar-w-collapsed: 72px;
+  --a-topbar-h: 60px;
+  --a-tabbar-h: 64px;
+  --a-content-max: 1440px;
+  --a-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --a-safe-top: env(safe-area-inset-top, 0px);
+
+  /* — Eski değişken adları (geri uyum: module.css / google-ads.css) — */
+  --admin-bg: var(--a-bg);
+  --admin-background: var(--a-bg);
+  --admin-panel: var(--a-surface);
+  --admin-surface: var(--a-surface);
+  --admin-text: var(--a-text);
+  --admin-muted: var(--a-muted);
+  --admin-border: var(--a-border);
+  --admin-accent: var(--a-gold);
+  --admin-accent-soft: var(--a-gold-soft);
+  --admin-dark: var(--a-ink);
+  --admin-sidebar: var(--a-ink);
+  --admin-success: var(--a-success);
+  --admin-danger: var(--a-danger);
+
+  color: var(--a-text);
+  font-family: var(--a-font);
+  font-size: var(--a-fs-base);
+  line-height: var(--a-lh);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 767px) {
+  .admin-root,
+  .a-layer {
+    /* iOS odaklanınca yakınlaştırmasın diye girişler ≥16px */
+    --a-fs-input: 16px;
+    --a-control-h: 44px;
+  }
+}
+
+.admin-root ::selection {
+  background: rgba(226, 177, 0, 0.3);
+}
+
+.admin-root :focus-visible,
+.a-layer :focus-visible {
+  outline: 2px solid var(--a-focus-border);
+  outline-offset: 2px;
+}
+
+.admin-root input:focus-visible,
+.admin-root textarea:focus-visible,
+.admin-root select:focus-visible,
+.a-layer input:focus-visible,
+.a-layer textarea:focus-visible,
+.a-layer select:focus-visible {
+  outline: 0;
+}
+
+.admin-root .sr-only,
+.a-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-root *,
+  .admin-root *::before,
+  .admin-root *::after,
+  .a-layer *,
+  .a-layer *::before,
+  .a-layer *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

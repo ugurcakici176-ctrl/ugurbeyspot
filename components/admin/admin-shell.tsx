@@ -1,716 +1,541 @@
 "use client";
 
 import Link from "next/link";
-
-import {
-  usePathname,
-  useRouter,
-} from "next/navigation";
-
-import {
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import Icon from "@/components/ui/icon";
+import { useAdminSession } from "@/hooks/use-admin-session";
+import { ADMIN_LOGIN_ROUTE, logoutAdmin } from "@/lib/admin-auth";
+import { ADMIN_ROLE_LABELS } from "@/lib/constants";
 
+import { AdminBadgeProvider, sumBadges, useAdminBadges } from "./shell/badges";
+import CommandPalette from "./shell/command-palette";
 import {
-  useAdminSession,
-} from "@/hooks/use-admin-session";
+  ADMIN_NAV_GROUPS,
+  ADMIN_NAV_ITEMS,
+  ADMIN_TAB_ITEMS,
+  REQUEST_ROUTES,
+  findActiveNavItem,
+  getInitials,
+  isRouteActive,
+} from "./shell/nav";
+import { useBodyScrollLock, useEscape, useFocusTrap, useStoredBoolean } from "./ui/hooks";
+import { Layer } from "./ui/layer";
+import { ToastProvider, useToast } from "./ui/toast";
 
-import {
-  ADMIN_LOGIN_ROUTE,
-  logoutAdmin,
-} from "@/lib/admin-auth";
+const COLLAPSE_KEY = "ugurbey-admin-sidebar-collapsed";
 
-import {
-  ROUTES,
-} from "@/lib/constants";
-
-interface AdminNavigationItem {
-  href: string;
-  label: string;
-  description: string;
-  icon: string;
-  group:
-    | "commerce"
-    | "content"
-    | "communication"
-    | "system";
-}
-
-interface NavigationGroup {
-  key:
-    | "commerce"
-    | "content"
-    | "communication"
-    | "system";
-  label: string;
-}
-
-const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
-  {
-    key: "commerce",
-    label: "MAĞAZA",
-  },
-  {
-    key: "content",
-    label: "İÇERİK",
-  },
-  {
-    key: "communication",
-    label: "İLETİŞİM",
-  },
-  {
-    key: "system",
-    label: "SİSTEM",
-  },
-];
-
-const NAV_ITEMS: readonly AdminNavigationItem[] = [
-  {
-    href: ROUTES.adminDashboard,
-    label: "Genel Bakış",
-    description:
-      "Performans ve güncel özet",
-    icon: "grid",
-    group: "commerce",
-  },
-  {
-    href: ROUTES.adminProducts,
-    label: "Ürünler",
-    description:
-      "Ürün ve stok yönetimi",
-    icon: "package",
-    group: "commerce",
-  },
-  {
-    href: ROUTES.adminCategories,
-    label: "Kategoriler",
-    description:
-      "Kategori düzenlemeleri",
-    icon: "tag",
-    group: "commerce",
-  },
-  {
-    href: "/admin/hizli-teklifler",
-    label: "Hızlı Teklifler",
-    description:
-      "Müşteri teklif talepleri",
-    icon: "sparkles",
-    group: "commerce",
-  },
-  {
-    href: ROUTES.adminSellRequests,
-    label: "Satış Talepleri",
-    description: "Fotoğraflı eşya teklifleri",
-    icon: "image",
-    group: "commerce",
-  },
-  {
-    href: ROUTES.adminProductAlerts,
-    label: "Ürün Talepleri",
-    description: "Aranan ürün haber listesi",
-    icon: "bell",
-    group: "commerce",
-  },
-  {
-    href: ROUTES.adminMovingRequests,
-    label: "Nakliye Talepleri",
-    description: "Taşıma talepleri ve fiyatlar",
-    icon: "map-pin",
-    group: "commerce",
-  },
-  {
-    href: ROUTES.adminHomepage,
-    label: "Ana Sayfa",
-    description:
-      "Ana sayfa içerikleri",
-    icon: "home",
-    group: "content",
-  },
-  {
-    href: ROUTES.adminAbout,
-    label: "Hakkımızda",
-    description:
-      "Kurumsal içerikler",
-    icon: "image",
-    group: "content",
-  },
-  {
-    href: "/admin/bannerlar",
-    label: "Bannerlar",
-    description:
-      "Kampanya görselleri",
-    icon: "sparkles",
-    group: "content",
-  },
-  {
-    href: ROUTES.adminMessages,
-    label: "Mesajlar",
-    description:
-      "Canlı destek ve iletişim",
-    icon: "inbox",
-    group: "communication",
-  },
-  {
-    href: ROUTES.adminReviews,
-    label: "Yorumlar",
-    description:
-      "Müşteri değerlendirmeleri",
-    icon: "message-circle",
-    group: "communication",
-  },
-  {
-    href: "/qr/afis",
-    label: "QR Afişi",
-    description: "Google yorum + Instagram QR",
-    icon: "star",
-    group: "communication",
-  },
-  {
-    href: ROUTES.adminSettings,
-    label: "Site Ayarları",
-    description:
-      "Genel sistem ayarları",
-    icon: "settings",
-    group: "system",
-  },
-  {
-    href: ROUTES.adminGoogleAds,
-    label: "Google Ads",
-    description: "Reklam, Analytics ve Search Console",
-    icon: "badge-percent",
-    group: "system",
-  },
-  {
-    href: ROUTES.adminSeo,
-    label: "SEO",
-    description:
-      "Arama motoru ayarları",
-    icon: "search",
-    group: "system",
-  },
-  {
-    href: "/admin/yasal-metinler",
-    label: "Yasal Metinler",
-    description:
-      "Politika ve sözleşmeler",
-    icon: "shield-check",
-    group: "system",
-  },
-];
-
-function isRouteActive(
-  pathname: string,
-  href: string,
-): boolean {
-  if (href === "/admin") {
-    return pathname === "/admin";
-  }
+export default function AdminShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
 
   return (
-    pathname === href ||
-    pathname.startsWith(
-      `${href}/`,
-    )
+    <ToastProvider>
+      <AdminBadgeProvider refreshKey={pathname}>
+        <ShellFrame pathname={pathname}>{children}</ShellFrame>
+      </AdminBadgeProvider>
+    </ToastProvider>
   );
 }
 
-function getInitials(
-  value: string,
-): string {
-  const parts = value
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-
-  return (
-    parts
-      .slice(0, 2)
-      .map((part) =>
-        part
-          .slice(0, 1)
-          .toLocaleUpperCase(
-            "tr-TR",
-          ),
-      )
-      .join("") || "Y"
-  );
+function formatBadge(value: number | undefined): string | null {
+  if (!value) return null;
+  return value > 99 ? "99+" : String(value);
 }
 
-export default function AdminShell({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  const pathname =
-    usePathname();
+function ShellFrame({ pathname, children }: { pathname: string; children: ReactNode }) {
+  const router = useRouter();
+  const toast = useToast();
+  const { session } = useAdminSession();
+  const { counts } = useAdminBadges();
 
-  const router =
-    useRouter();
+  const [collapsed, setCollapsed] = useStoredBoolean(COLLAPSE_KEY, false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
-  const {
-    session,
-  } = useAdminSession();
+  const activeItem = findActiveNavItem(pathname);
+  const subPage =
+    activeItem && pathname !== activeItem.href
+      ? pathname.endsWith("/yeni")
+        ? "Yeni"
+        : "Düzenle"
+      : null;
 
-  const [
-    mobileOpen,
-    setMobileOpen,
-  ] = useState(false);
+  const adminName = session?.admin.displayName || "Yönetici";
+  const adminEmail = session?.admin.email || "";
+  const adminRole = session ? ADMIN_ROLE_LABELS[session.admin.role] ?? "Yönetici" : "Yönetici";
+  const initials = getInitials(adminName);
 
-  const [
-    loggingOut,
-    setLoggingOut,
-  ] = useState(false);
-
-const [
-  mounted,
-  setMounted,
-] = useState(false);
-
-useEffect(() => {
-  const timeoutId = window.setTimeout(() => {
-    setMounted(true);
-  }, 0);
-
-  return () => {
-    window.clearTimeout(timeoutId);
-  };
-}, []);
-
+  // ⌘K / Ctrl+K → komut paleti
   useEffect(() => {
-    const timeoutId =
-      window.setTimeout(() => {
-        setMobileOpen(false);
-      }, 0);
-
-    return () => {
-      window.clearTimeout(
-        timeoutId,
-      );
-    };
-  }, [pathname]);
-
-  useEffect(() => {
-    const previousOverflow =
-      document.body.style.overflow;
-
-    if (mobileOpen) {
-      document.body.style.overflow =
-        "hidden";
-    }
-
-    function handleKeyDown(
-      event: KeyboardEvent,
-    ): void {
-      if (
-        event.key === "Escape"
-      ) {
-        setMobileOpen(false);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
       }
-    }
-
-    window.addEventListener(
-      "keydown",
-      handleKeyDown,
-    );
-
-    return () => {
-      document.body.style.overflow =
-        previousOverflow;
-
-      window.removeEventListener(
-        "keydown",
-        handleKeyDown,
-      );
     };
-  }, [mobileOpen]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
-  const activeNavigationItem =
-    useMemo(
-      () =>
-        NAV_ITEMS.find((item) =>
-          isRouteActive(
-            pathname,
-            item.href,
-          ),
-        ) ?? NAV_ITEMS[0],
-      [pathname],
-    );
-
-  const formattedDate =
-    useMemo(() => {
-      if (!mounted) {
-        return "";
-      }
-
-      return new Intl.DateTimeFormat(
-        "tr-TR",
-        {
-          weekday: "long",
-          day: "numeric",
-          month: "long",
-        },
-      ).format(new Date());
-    }, [mounted]);
-
-  async function handleLogout():
-    Promise<void> {
-    if (loggingOut) {
-      return;
-    }
-
+  const handleLogout = useCallback(async () => {
+    if (loggingOut) return;
     setLoggingOut(true);
-
     try {
       await logoutAdmin();
-
-      router.replace(
-        ADMIN_LOGIN_ROUTE,
-      );
-
+      router.replace(ADMIN_LOGIN_ROUTE);
       router.refresh();
-    } catch (
-      error: unknown
-    ) {
-      console.error(
-        "Admin logout error:",
-        error,
-      );
-
-      window.alert(
-        "Çıkış işlemi tamamlanamadı. Tekrar deneyin.",
-      );
-    } finally {
+    } catch (error) {
+      console.error("Admin logout error:", error);
+      toast.error("Çıkış yapılamadı", "Bağlantınızı kontrol edip tekrar deneyin.");
       setLoggingOut(false);
     }
-  }
+  }, [loggingOut, router, toast]);
 
-  const adminName =
-    session?.admin.displayName ||
-    "Yönetici";
-
-  const adminEmail =
-    session?.admin.email || "";
-
-  const adminInitials =
-    getInitials(adminName);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   return (
-    <div className="admin-app">
-      <aside
-        className={`admin-sidebar ${
-          mobileOpen
-            ? "is-open"
-            : ""
-        }`}
-        aria-label="Yönetim paneli menüsü"
-      >
-        <div className="admin-sidebar__glow admin-sidebar__glow--one" />
-        <div className="admin-sidebar__glow admin-sidebar__glow--two" />
-
+    <div className="admin-app" data-collapsed={collapsed ? "true" : "false"}>
+      {/* ---------- Masaüstü kenar çubuğu ---------- */}
+      <aside className="admin-sidebar" aria-label="Yönetim paneli menüsü">
         <div className="admin-brand">
-          <Link
-            href="/admin"
-            className="admin-brand__link"
-            aria-label="Yönetim paneli ana sayfa"
-          >
-            <span className="admin-brand__mark">
-              UB
-
-              <span className="admin-brand__pulse" />
-            </span>
-
+          <Link href="/admin" className="admin-brand__link" aria-label="Genel bakışa dön">
+            <span className="admin-brand__mark">UB</span>
             <span className="admin-brand__text">
-              <strong>
-                Uğur Bey Spot
-              </strong>
-
-              <small>
-                Yönetim Merkezi
-              </small>
+              <strong>Uğur Bey Spot</strong>
+              <small>Yönetim paneli</small>
             </span>
           </Link>
-
           <button
             type="button"
-            className="admin-sidebar__close"
-            aria-label="Yönetim menüsünü kapat"
-            onClick={() =>
-              setMobileOpen(false)
-            }
+            className="admin-sidebar__collapse admin-sidebar__collapse--inline"
+            aria-label="Kenar çubuğunu daralt"
+            title="Daralt"
+            onClick={() => setCollapsed(true)}
           >
-            ×
+            <Icon name="panel-left" size={17} />
           </button>
         </div>
 
-        <div className="admin-sidebar__status">
-          <span className="admin-sidebar__status-dot" />
-
-          <div>
-            <strong>
-              Sistem Aktif
-            </strong>
-
-            <small>
-              Mağaza yönetimi hazır
-            </small>
-          </div>
-        </div>
-
-        <nav
-          className="admin-nav"
-          aria-label="Yönetim menüsü"
+        <button
+          type="button"
+          className="admin-sidebar__search"
+          onClick={() => setPaletteOpen(true)}
+          aria-label="Ara veya komut çalıştır (⌘K)"
+          title="Ara (⌘K)"
         >
-          {NAVIGATION_GROUPS.map(
-            (group) => {
-              const groupItems =
-                NAV_ITEMS.filter(
-                  (item) =>
-                    item.group ===
-                    group.key,
-                );
+          <Icon name="search" size={15} />
+          <span>Ara…</span>
+          <kbd>⌘K</kbd>
+        </button>
 
-              if (
-                groupItems.length ===
-                0
-              ) {
-                return null;
-              }
-
-              return (
-                <div
-                  className="admin-nav__group"
-                  key={group.key}
-                >
-                  <span className="admin-nav__label">
-                    {group.label}
-                  </span>
-
-                  <div className="admin-nav__items">
-                    {groupItems.map(
-                      (item) => {
-                        const active =
-                          isRouteActive(
-                            pathname,
-                            item.href,
-                          );
-
-                        return (
-                          <Link
-                            key={
-                              item.href
-                            }
-                            href={
-                              item.href
-                            }
-                            className={
-                              active
-                                ? "is-active"
-                                : undefined
-                            }
-                            aria-current={
-                              active
-                                ? "page"
-                                : undefined
-                            }
-                          >
-                            <span className="admin-nav__icon">
-                              <Icon
-                                name={
-                                  item.icon
-                                }
-                                size={
-                                  19
-                                }
-                              />
-                            </span>
-
-                            <span className="admin-nav__content">
-                              <strong>
-                                {
-                                  item.label
-                                }
-                              </strong>
-
-                              <small>
-                                {
-                                  item.description
-                                }
-                              </small>
-                            </span>
-
-                            <span className="admin-nav__arrow">
-                              ›
-                            </span>
-                          </Link>
-                        );
-                      },
-                    )}
-                  </div>
+        <nav className="admin-nav" aria-label="Yönetim menüsü">
+          {ADMIN_NAV_GROUPS.map((group) => {
+            const items = ADMIN_NAV_ITEMS.filter((item) => item.group === group.key);
+            if (items.length === 0) return null;
+            return (
+              <div className="admin-nav__group" key={group.key}>
+                <span className="admin-nav__label">{group.label}</span>
+                <div className="admin-nav__items">
+                  {items.map((item) => {
+                    const active = !item.external && item === activeItem;
+                    const badge = item.badge ? formatBadge(counts[item.badge]) : null;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={active ? "is-active" : undefined}
+                        aria-current={active ? "page" : undefined}
+                        title={collapsed ? item.label : undefined}
+                        target={item.external ? "_blank" : undefined}
+                        rel={item.external ? "noopener noreferrer" : undefined}
+                      >
+                        <span className="admin-nav__icon">
+                          <Icon name={item.icon} size={17} />
+                        </span>
+                        <span className="admin-nav__content">{item.label}</span>
+                        {badge && (
+                          <span className="admin-nav__badge" aria-label={`${badge} yeni`}>
+                            {badge}
+                          </span>
+                        )}
+                        {item.external && (
+                          <Icon name="arrow-up-right" size={13} className="admin-nav__external" />
+                        )}
+                      </Link>
+                    );
+                  })}
                 </div>
-              );
-            },
-          )}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="admin-sidebar__footer">
           <div className="admin-user">
-            <span className="admin-user__avatar">
-              {adminInitials}
-
-              <span className="admin-user__online" />
+            <span className="admin-user__avatar" aria-hidden="true">
+              {initials}
             </span>
-
             <div className="admin-user__identity">
-              <strong>
-                {adminName}
-              </strong>
-
-              <small>
-                {adminEmail ||
-                  "Yönetici hesabı"}
-              </small>
+              <strong>{adminName}</strong>
+              <small>{adminEmail || adminRole}</small>
             </div>
           </div>
-
-          <button
-            type="button"
-            className="admin-logout"
-            disabled={
-              loggingOut
-            }
-            onClick={() =>
-              void handleLogout()
-            }
-          >
-            <span className="admin-logout__icon">
-              <Icon
-                name="log-out"
-                size={18}
-              />
-            </span>
-
-            <span>
-              {loggingOut
-                ? "Çıkış yapılıyor..."
-                : "Güvenli Çıkış"}
-            </span>
-          </button>
+          {collapsed ? (
+            <button
+              type="button"
+              className="admin-sidebar__collapse"
+              aria-label="Kenar çubuğunu genişlet"
+              title="Genişlet"
+              onClick={() => setCollapsed(false)}
+            >
+              <Icon name="chevron-right" size={17} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="admin-logout"
+              disabled={loggingOut}
+              aria-label="Güvenli çıkış"
+              title="Güvenli çıkış"
+              onClick={() => void handleLogout()}
+            >
+              <Icon name="log-out" size={17} />
+            </button>
+          )}
         </div>
       </aside>
 
-      {mobileOpen && (
-        <button
-          type="button"
-          className="admin-overlay"
-          aria-label="Menüyü kapat"
-          onClick={() =>
-            setMobileOpen(false)
-          }
-        />
-      )}
-
+      {/* ---------- Ana alan ---------- */}
       <div className="admin-main">
         <header className="admin-topbar">
-          <div className="admin-topbar__left">
-            <button
-              type="button"
-              className="admin-mobile-menu"
-              aria-label="Yönetim menüsünü aç"
-              aria-expanded={
-                mobileOpen
-              }
-              onClick={() =>
-                setMobileOpen(true)
-              }
-            >
-              <Icon
-                name="menu"
-                size={22}
-              />
-            </button>
-
-            <div className="admin-topbar__page">
-              <span>
-                UĞUR BEY SPOT
-              </span>
-
-              <strong>
-                {
-                  activeNavigationItem.label
-                }
-              </strong>
-            </div>
-          </div>
+          <span className="admin-topbar__mobile-brand" aria-hidden="true">
+            UB
+          </span>
+          <nav className="admin-topbar__crumbs" aria-label="Konum">
+            <Link href="/admin">Panel</Link>
+            {activeItem && activeItem.href !== "/admin" && (
+              <>
+                <span className="admin-topbar__sep" aria-hidden="true">/</span>
+                {subPage ? (
+                  <>
+                    <Link href={activeItem.href}>{activeItem.label}</Link>
+                    <span className="admin-topbar__sep" aria-hidden="true">/</span>
+                    <strong aria-current="page">
+                      <span className="admin-topbar__mobile-parent">{activeItem.label} · </span>
+                      {subPage}
+                    </strong>
+                  </>
+                ) : (
+                  <strong aria-current="page">{activeItem.label}</strong>
+                )}
+              </>
+            )}
+            {(!activeItem || activeItem.href === "/admin") && (
+              <>
+                <span className="admin-topbar__sep" aria-hidden="true">/</span>
+                <strong aria-current="page">{activeItem?.label ?? "Yönetim"}</strong>
+              </>
+            )}
+          </nav>
 
           <div className="admin-topbar__actions">
-            {formattedDate && (
-              <div className="admin-topbar__date">
-                <span className="admin-topbar__date-dot" />
-
-                <span>
-                  {formattedDate}
-                </span>
-              </div>
-            )}
-
-            <div className="admin-topbar__profile">
-              <span>
-                {adminInitials}
-              </span>
-
-              <div>
-                <strong>
-                  {adminName}
-                </strong>
-
-                <small>
-                  Yönetici
-                </small>
-              </div>
-            </div>
-
-            <a
-              href="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="admin-view-site"
+            <button type="button" className="admin-topbar__search" onClick={() => setPaletteOpen(true)}>
+              <Icon name="search" size={15} />
+              <span>Sayfa ya da işlem ara</span>
+              <kbd className="admin-kbd">⌘K</kbd>
+            </button>
+            <button
+              type="button"
+              className="admin-topbar__icon admin-topbar__icon--search"
+              aria-label="Ara"
+              onClick={() => setPaletteOpen(true)}
             >
-              <span>
-                Siteyi Gör
-              </span>
-
-              <Icon
-                name="external-link"
-                size={16}
-              />
+              <Icon name="search" size={19} />
+            </button>
+            <a href="/" target="_blank" rel="noopener noreferrer" className="admin-view-site" aria-label="Siteyi yeni sekmede aç">
+              <Icon name="external-link" size={16} />
+              <span className="admin-view-site__label">Siteyi aç</span>
             </a>
+            <UserMenu
+              name={adminName}
+              email={adminEmail}
+              role={adminRole}
+              initials={initials}
+              loggingOut={loggingOut}
+              onLogout={() => void handleLogout()}
+              onOpenPalette={() => setPaletteOpen(true)}
+            />
           </div>
         </header>
 
-        <main className="admin-content">
-          <div
-            className="admin-content__page"
-            key={pathname}
-          >
+        <main className="admin-content" id="admin-main">
+          <div className="admin-content__page" key={pathname}>
             {children}
           </div>
         </main>
 
         <footer className="admin-footer">
+          <span>Uğur Bey Spot · Yönetim paneli</span>
           <span>
-            Uğur Bey Spot Yönetim Sistemi
-          </span>
-
-          <span>
-            Güvenli yönetim paneli
+            <kbd className="aui-kbd">⌘K</kbd> ile hızlı gezinme
           </span>
         </footer>
       </div>
+
+      {/* ---------- Telefon: alt sekme çubuğu ---------- */}
+      <nav className="admin-tabbar" aria-label="Hızlı gezinme">
+        {ADMIN_TAB_ITEMS.map((tab) => {
+          const active =
+            isRouteActive(pathname, tab.href) ||
+            (tab.label === "Talepler" && REQUEST_ROUTES.some((route) => isRouteActive(pathname, route)));
+          const badge = formatBadge(sumBadges(counts, tab.badges));
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              className={`admin-tabbar__item${active ? " is-active" : ""}`}
+              aria-current={active ? "page" : undefined}
+            >
+              <span className="admin-tabbar__icon">
+                <Icon name={tab.icon} size={20} />
+                {badge && <span className="admin-tabbar__badge">{badge}</span>}
+              </span>
+              <span>{tab.label}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          className={`admin-tabbar__item${menuOpen ? " is-active" : ""}`}
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(true)}
+        >
+          <span className="admin-tabbar__icon">
+            <Icon name="menu" size={20} />
+            {formatBadge(sumBadges(counts, ["reviews"])) && <span className="admin-tabbar__badge">{formatBadge(sumBadges(counts, ["reviews"]))}</span>}
+          </span>
+          <span>Menü</span>
+        </button>
+      </nav>
+
+      <MobileMenu
+        open={menuOpen}
+        onClose={closeMenu}
+        pathname={pathname}
+        counts={counts}
+        name={adminName}
+        email={adminEmail}
+        initials={initials}
+        loggingOut={loggingOut}
+        onLogout={() => void handleLogout()}
+        onSearch={() => {
+          setMenuOpen(false);
+          setPaletteOpen(true);
+        }}
+      />
+
+      <CommandPalette open={paletteOpen} onClose={closePalette} onLogout={() => void handleLogout()} />
     </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   Kullanıcı menüsü (üst çubuk)
+--------------------------------------------------------- */
+function UserMenu({
+  name,
+  email,
+  role,
+  initials,
+  loggingOut,
+  onLogout,
+  onOpenPalette,
+}: {
+  name: string;
+  email: string;
+  role: string;
+  initials: string;
+  loggingOut: boolean;
+  onLogout: () => void;
+  onOpenPalette: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="admin-usermenu" ref={ref}>
+      <button
+        type="button"
+        className="admin-usermenu__trigger"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Hesap menüsü: ${name}`}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="admin-usermenu__avatar">{initials}</span>
+      </button>
+      {open && (
+        <div className="admin-usermenu__panel" role="menu">
+          <div className="admin-usermenu__head">
+            <strong>{name}</strong>
+            <small>{email || role}</small>
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            className="admin-usermenu__item"
+            onClick={() => {
+              setOpen(false);
+              onOpenPalette();
+            }}
+          >
+            <Icon name="search" size={16} /> Hızlı arama
+          </button>
+          <a role="menuitem" className="admin-usermenu__item" href="/" target="_blank" rel="noopener noreferrer">
+            <Icon name="external-link" size={16} /> Siteyi aç
+          </a>
+          <Link role="menuitem" className="admin-usermenu__item" href="/admin/ayarlar" onClick={() => setOpen(false)}>
+            <Icon name="settings" size={16} /> Site ayarları
+          </Link>
+          <button
+            type="button"
+            role="menuitem"
+            className="admin-usermenu__item admin-usermenu__item--danger"
+            disabled={loggingOut}
+            onClick={onLogout}
+          >
+            <Icon name="log-out" size={16} /> {loggingOut ? "Çıkış yapılıyor…" : "Güvenli çıkış"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   Telefon: tam ekran menü (tüm gezinme)
+--------------------------------------------------------- */
+function MobileMenu({
+  open,
+  onClose,
+  pathname,
+  counts,
+  name,
+  email,
+  initials,
+  loggingOut,
+  onLogout,
+  onSearch,
+}: {
+  open: boolean;
+  onClose: () => void;
+  pathname: string;
+  counts: ReturnType<typeof useAdminBadges>["counts"];
+  name: string;
+  email: string;
+  initials: string;
+  loggingOut: boolean;
+  onLogout: () => void;
+  onSearch: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref, open);
+  useBodyScrollLock(open);
+  useEscape(open, onClose);
+
+  if (!open) return null;
+
+  const activeItem = findActiveNavItem(pathname);
+
+  return (
+    <Layer>
+      <div ref={ref} className="amenu" role="dialog" aria-modal="true" aria-label="Menü" tabIndex={-1}>
+        <div className="amenu__head">
+          <div className="amenu__user">
+            <span className="admin-usermenu__avatar" aria-hidden="true">
+              {initials}
+            </span>
+            <div>
+              <strong>{name}</strong>
+              <small>{email}</small>
+            </div>
+          </div>
+          <button type="button" className="admin-icon-button" aria-label="Menüyü kapat" onClick={onClose}>
+            <Icon name="x" size={18} />
+          </button>
+        </div>
+
+        <div className="amenu__body">
+          <button type="button" className="amenu__search" onClick={onSearch}>
+            <Icon name="search" size={17} /> Sayfa ya da işlem ara
+          </button>
+
+          {ADMIN_NAV_GROUPS.map((group) => {
+            const items = ADMIN_NAV_ITEMS.filter((item) => item.group === group.key);
+            if (items.length === 0) return null;
+            return (
+              <section className="amenu__group" key={group.key}>
+                <span className="amenu__label">{group.label}</span>
+                <div className="amenu__items">
+                  {items.map((item) => {
+                    const active = item === activeItem;
+                    const badge = item.badge ? formatBadge(counts[item.badge]) : null;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={active ? "is-active" : undefined}
+                        aria-current={active ? "page" : undefined}
+                        target={item.external ? "_blank" : undefined}
+                        rel={item.external ? "noopener noreferrer" : undefined}
+                        onClick={onClose}
+                      >
+                        <span className="amenu__icon">
+                          <Icon name={item.icon} size={17} />
+                        </span>
+                        <span>
+                          {item.label}
+                          <small>{item.description}</small>
+                        </span>
+                        {badge && <span className="admin-nav__badge">{badge}</span>}
+                        <Icon
+                          name={item.external ? "arrow-up-right" : "chevron-right"}
+                          size={16}
+                          className="amenu__chev"
+                        />
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+
+          <button type="button" className="amenu__logout" disabled={loggingOut} onClick={onLogout}>
+            <Icon name="log-out" size={18} /> {loggingOut ? "Çıkış yapılıyor…" : "Güvenli çıkış"}
+          </button>
+        </div>
+      </div>
+    </Layer>
   );
 }

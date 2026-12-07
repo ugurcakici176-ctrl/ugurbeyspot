@@ -4,7 +4,9 @@ import type {
 
 import AdminLayoutClient from "@/components/admin/admin-layout-client";
 
+import "./admin-tokens.css";
 import "./admin.css";
+import "./admin-ui.css";
 import "./auth-final.css";
 import "./global-settings-final.css";
 

@@ -25,14 +25,16 @@ export default function AdminLayoutClient({
   if (
     PUBLIC_ADMIN_ROUTES.has(pathname)
   ) {
-    return <>{children}</>;
+    return <div className="admin-root">{children}</div>;
   }
 
   return (
-    <AdminGuard>
-      <AdminShell>
-        {children}
-      </AdminShell>
-    </AdminGuard>
+    <div className="admin-root">
+      <AdminGuard>
+        <AdminShell>
+          {children}
+        </AdminShell>
+      </AdminGuard>
+    </div>
   );
 }

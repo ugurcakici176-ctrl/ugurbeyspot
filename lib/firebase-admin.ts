@@ -24,7 +24,27 @@ import {
 
 const ADMIN_APP_NAME = "ugurbey-server";
 
+const EMULATOR_PROJECT_ID = "demo-ugurbeyspot";
+
+/**
+ * Emülatör modu: Admin SDK, FIRESTORE_EMULATOR_HOST / FIREBASE_AUTH_EMULATOR_HOST /
+ * FIREBASE_STORAGE_EMULATOR_HOST tanımlıyken kendiliğinden emülatöre bağlanır.
+ * Bu modda kimlik bilgisi (applicationDefault) istenmez ve proje kimliği
+ * her zaman demo-ugurbeyspot olur; canlı projeye erişim mümkün değildir.
+ */
+export function isAdminEmulatorMode(): boolean {
+  return Boolean(
+    process.env.FIRESTORE_EMULATOR_HOST ||
+      process.env.FIREBASE_AUTH_EMULATOR_HOST ||
+      process.env.NEXT_PUBLIC_FIREBASE_EMULATOR === "1",
+  );
+}
+
 function resolveProjectId(): string | undefined {
+  if (isAdminEmulatorMode()) {
+    return EMULATOR_PROJECT_ID;
+  }
+
   return (
     process.env.FIREBASE_PROJECT_ID ||
     process.env.GOOGLE_CLOUD_PROJECT ||
@@ -40,14 +60,20 @@ function getOrCreateAdminApp(): App {
     return getApp(ADMIN_APP_NAME);
   }
 
-  const options: AppOptions = {
-    credential: applicationDefault(),
-  };
+  const options: AppOptions = isAdminEmulatorMode()
+    ? {}
+    : {
+        credential: applicationDefault(),
+      };
 
   const projectId = resolveProjectId();
 
   if (projectId) {
     options.projectId = projectId;
+  }
+
+  if (isAdminEmulatorMode()) {
+    options.storageBucket = `${EMULATOR_PROJECT_ID}.appspot.com`;
   }
 
   return initializeApp(options, ADMIN_APP_NAME);

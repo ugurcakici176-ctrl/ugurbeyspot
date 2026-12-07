@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "emu": "firebase emulators:start --project demo-ugurbeyspot --only auth,firestore,storage",
+    "emu:seed": "node scripts/emu-seed.mjs",
+    "dev:emu": "sh scripts/dev-emu.sh"
   },
   "dependencies": {
     "firebase": "^12.16.0",

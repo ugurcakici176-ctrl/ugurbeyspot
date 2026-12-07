@@ -10,5 +10,23 @@
   },
   "extensions": {
     "firestore-send-email": "firebase/firestore-send-email@0.2.10"
+  },
+  "emulators": {
+    "singleProjectMode": true,
+    "auth": {
+      "host": "127.0.0.1",
+      "port": 9711
+    },
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8711
+    },
+    "storage": {
+      "host": "127.0.0.1",
+      "port": 9712
+    },
+    "ui": {
+      "enabled": false
+    }
   }
 }

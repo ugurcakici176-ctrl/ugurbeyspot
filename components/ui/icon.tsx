@@ -105,6 +105,22 @@ function icon(name: string): ReactNode {
       return <><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M14 8l4 4-4 4M9 12h9" /></>;
     case "facebook":
       return <path d="M14.5 8H17V4.5h-2.5A4 4 0 0 0 10.5 8.5V11H8v3.5h2.5V21H14v-6.5h2.6L17 11h-3V8.9c0-.5.4-.9.9-.9Z" />;
+    case "truck":
+      return <><path d="M2 6h12v10H2zM14 10h4l3 3v3h-7" /><circle cx="6.5" cy="17.5" r="1.8" /><circle cx="17.5" cy="17.5" r="1.8" /></>;
+    case "trending-up":
+      return <><path d="m3 17 6-6 4 4 8-8" /><path d="M15 7h6v6" /></>;
+    case "file-text":
+      return <><path d="M14 3H6v18h12V7l-4-4Z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></>;
+    case "panel-left":
+      return <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>;
+    case "bar-chart":
+      return <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />;
+    case "refresh":
+      return <><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8" /><path d="M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16" /><path d="M20 20v-4h-4" /></>;
+    case "alert-circle":
+      return <><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></>;
+    case "megaphone":
+      return <><path d="M3 11v3l12 5V6L3 11Z" /><path d="M15 9a3 3 0 0 1 0 6M6 14l1 5h3l-1-4" /></>;
     default:
       return icon("sparkles");
   }

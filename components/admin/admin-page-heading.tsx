@@ -1,27 +1,34 @@
 import type { ReactNode } from "react";
 
+import PageHeader, { type Breadcrumb } from "@/components/admin/ui/page-header";
+
+/**
+ * Geri uyum sarmalayıcısı. Yeni kodda doğrudan
+ * `PageHeader` (components/admin/ui) kullan.
+ */
 export default function AdminPageHeading({
   eyebrow,
   title,
   description,
   actions,
+  breadcrumbs,
+  meta,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
   actions?: ReactNode;
+  breadcrumbs?: Breadcrumb[];
+  meta?: ReactNode;
 }) {
   return (
-    <div className="admin-page-heading">
-      <div>
-        <span>{eyebrow}</span>
-        <h1>{title}</h1>
-        <p>{description}</p>
-      </div>
-
-      {actions && (
-        <div className="admin-page-heading__actions">{actions}</div>
-      )}
-    </div>
+    <PageHeader
+      eyebrow={eyebrow}
+      title={title}
+      description={description}
+      actions={actions}
+      breadcrumbs={breadcrumbs}
+      meta={meta}
+    />
   );
 }

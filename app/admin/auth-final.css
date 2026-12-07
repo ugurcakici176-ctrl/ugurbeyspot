@@ -11,9 +11,10 @@
   padding: 0;
   border: 0;
   background: transparent;
+  min-height: 36px;
   color: var(--admin-muted);
-  font-size: .69rem;
-  font-weight: 750;
+  font-size: var(--a-fs-sm, 13px);
+  font-weight: 600;
   text-decoration: underline;
   text-decoration-color: rgba(23, 23, 20, .2);
   text-underline-offset: 4px;
@@ -43,13 +44,8 @@
 
 .admin-auth-security p {
   margin: 0;
-  font-size: .65rem;
+  font-size: var(--a-fs-xs, 12px);
   line-height: 1.6;
-}
-
-.admin-notice--success {
-  background: #edf8f2;
-  color: var(--admin-success);
 }
 
 .admin-auth-closed {
@@ -60,7 +56,7 @@
   background:
     radial-gradient(
       circle at 85% 15%,
-      rgba(240, 106, 36, .16),
+      rgba(226, 177, 0, .18),
       transparent 30%
     ),
     var(--admin-bg);
@@ -187,11 +183,6 @@
   color: #fff;
   font-size: .68rem;
   line-height: 1.7;
-}
-
-.admin-logout:disabled {
-  cursor: wait;
-  opacity: .55;
 }
 
 @media (max-width: 680px) {
