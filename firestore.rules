@@ -1097,6 +1097,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Google Ads OAuth yenileme jetonu ve state (yalnız sunucu, Admin SDK)
+    match /server_secrets/{doc} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

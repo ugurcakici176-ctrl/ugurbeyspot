@@ -179,6 +179,13 @@ const NAV_ITEMS: readonly AdminNavigationItem[] = [
     group: "system",
   },
   {
+    href: ROUTES.adminGoogleAds,
+    label: "Google Ads",
+    description: "Reklam, Analytics ve Search Console",
+    icon: "badge-percent",
+    group: "system",
+  },
+  {
     href: ROUTES.adminSeo,
     label: "SEO",
     description:

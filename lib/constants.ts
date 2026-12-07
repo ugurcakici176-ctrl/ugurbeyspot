@@ -58,6 +58,7 @@ export const ROUTES = {
   adminReviews: "/admin/yorumlar",
   adminSettings: "/admin/ayarlar",
   adminSeo: "/admin/seo",
+  adminGoogleAds: "/admin/google-ads",
 
   product: (slug: string) => `/urunler/${slug}`,
   category: (slug: string) => `/kategori/${slug}`,

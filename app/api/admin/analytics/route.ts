@@ -1,7 +1,8 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { NextResponse } from "next/server";
 
-import { getAdminAuth, getAdminDb } from "@/lib/firebase-admin";
+import { getAdminDb } from "@/lib/firebase-admin";
+import { verifyAdminRequest } from "@/lib/server/admin-guard";
 import type { LiveAnalyticsSummary } from "@/lib/live-analytics";
 
 export const runtime = "nodejs";
@@ -25,22 +26,7 @@ function lastDates(count: number): string[] {
 }
 
 async function verifyAdmin(request: Request): Promise<boolean> {
-  const authorization = request.headers.get("authorization");
-
-  if (!authorization?.startsWith("Bearer ")) return false;
-
-  try {
-    const token = await getAdminAuth().verifyIdToken(authorization.slice(7));
-    const admin = await getAdminDb().collection("admins").doc(token.uid).get();
-    const data = admin.data();
-    return (
-      admin.exists &&
-      data?.status === "active" &&
-      ["super_admin", "admin", "editor"].includes(data.role)
-    );
-  } catch {
-    return false;
-  }
+  return Boolean(await verifyAdminRequest(request, "read"));
 }
 
 export async function GET(request: Request) {
