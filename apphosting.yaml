@@ -1,0 +1,13 @@
+# App Hosting ayarları. Diğer ortam değişkenleri Firebase konsolunda (App Hosting › ugurbeyspot › Ortam) tanımlı;
+# konsoldakiler bu dosyayla birleşir. Buradaki secret'lar Secret Manager'da (ugurbeyspot-51329) olmalı ve
+# firebase-app-hosting-compute servis hesabına erişim verilmiş olmalı; yoksa yayın durur.
+env:
+  # Admin › Google Ads OAuth istemcisi (Web; yönlendirme https://ugurbeyspot.com/api/admin/google-ads/donus)
+  - variable: GOOGLE_ADS_CLIENT_ID
+    secret: GOOGLE_ADS_CLIENT_ID
+    availability:
+      - RUNTIME
+  - variable: GOOGLE_ADS_CLIENT_SECRET
+    secret: GOOGLE_ADS_CLIENT_SECRET
+    availability:
+      - RUNTIME
