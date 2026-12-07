@@ -98,6 +98,13 @@ export default function SiteFooter({
     },
   ];
 
+  const regionLinks = [
+    { label: "Selçuklu Spot", href: "/spot/selcuklu" },
+    { label: "Meram Spot", href: "/spot/meram" },
+    { label: "Karatay Spot", href: "/spot/karatay" },
+    { label: "Tüm bölgeler", href: "/bolgeler" },
+  ];
+
   const trustItems = [
     {
       icon: "shield-check",
@@ -325,6 +332,18 @@ export default function SiteFooter({
                 </Link>
               ),
             )}
+
+            <span className="footer-label footer-label--group">
+              Bölgeler
+            </span>
+
+            {regionLinks.map((item) => (
+              <Link key={item.href} href={item.href}>
+                <span>{item.label}</span>
+
+                <Icon name="arrow-right" size={14} />
+              </Link>
+            ))}
           </nav>
 
           <section className="site-footer__column">

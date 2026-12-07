@@ -9342,3 +9342,7 @@ button {
     grid-column: 1 / -1;
   }
 }
+/* Footer: hızlı bağlantılar sütunundaki ikinci grup (Bölgeler) */
+.footer-label--group {
+  margin-top: 14px;
+}

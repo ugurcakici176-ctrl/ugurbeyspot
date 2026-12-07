@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
 import { getCategories } from "@/lib/categories";
+import { DISTRICTS_SORTED, PRODUCT_TYPES, SALE_DISTRICTS, buyPath, salePath, spotPath } from "@/lib/local-seo/data";
 import { KONYA_DISTRICTS, MOVING_SERVICES } from "@/lib/moving-data";
 import { getProducts } from "@/lib/products";
 import { absoluteUrl } from "@/lib/site-url";
@@ -131,6 +132,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: absoluteUrl(`/nakliye/${district.slug}-evden-eve-nakliyat`),
       changeFrequency: "monthly" as const,
       priority: district.central ? 0.75 : 0.6,
+    })),
+    {
+      url: absoluteUrl("/bolgeler"),
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
+    ...DISTRICTS_SORTED.map((district) => ({
+      url: absoluteUrl(spotPath(district.slug)),
+      changeFrequency: "weekly" as const,
+      priority: district.tier === "merkez" ? 0.9 : district.tier === "buyuk" ? 0.75 : 0.6,
+    })),
+    ...SALE_DISTRICTS.flatMap((district) =>
+      PRODUCT_TYPES.map((type) => ({
+        url: absoluteUrl(salePath(district.slug, type.slug)),
+        changeFrequency: "weekly" as const,
+        priority: district.tier === "merkez" ? 0.7 : 0.55,
+      })),
+    ),
+    ...DISTRICTS_SORTED.map((district) => ({
+      url: absoluteUrl(buyPath(district.slug)),
+      changeFrequency: "monthly" as const,
+      priority: district.tier === "merkez" ? 0.8 : district.tier === "buyuk" ? 0.65 : 0.5,
     })),
     {
       url: absoluteUrl("/hakkimizda"),

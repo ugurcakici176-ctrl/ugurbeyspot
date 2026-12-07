@@ -676,3 +676,32 @@ button.outlineButton {
   border-width: 1px;
   border-style: solid;
 }
+
+/* İlçe bağlantıları (yerel SEO) */
+.districtList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.districtList a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 180ms ease;
+}
+
+.districtList a:hover {
+  border-color: rgba(213, 168, 79, 0.7);
+}

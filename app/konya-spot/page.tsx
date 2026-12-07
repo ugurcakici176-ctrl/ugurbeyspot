@@ -4,6 +4,7 @@ import Link from "next/link";
 import SiteChrome from "@/components/site/site-chrome";
 import { BRAND_ASSETS } from "@/lib/branding";
 import { SITE } from "@/lib/constants";
+import { DISTRICTS_SORTED, buyPath, spotPath } from "@/lib/local-seo/data";
 import { SITE_URL } from "@/lib/site-url";
 
 import styles from "./page.module.css";
@@ -15,10 +16,10 @@ export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: {
-    absolute: "Konya Spot ve İkinci El Eşya Mağazası | Uğur Bey Spot",
+    absolute: "Konya Spot Eşya – Konya'nın Spotçusu | Uğur Bey Spot",
   },
   description:
-    "Konya'da ikinci el mobilya, beyaz eşya, elektronik ve spot ev eşyalarını Uğur Bey Spot'ta keşfedin. Güncel ürünler ve hızlı iletişim.",
+    "Konya spot eşya: ikinci el beyaz eşya, mobilya ve elektronik alım satımı. Karatay'daki spotçu Uğur Bey Spot; Selçuklu, Meram ve tüm ilçelere hizmet.",
   keywords: [
     "Konya spot",
     "Konya spotçu",
@@ -37,7 +38,7 @@ export const metadata: Metadata = {
     locale: "tr_TR",
     url: PAGE_URL,
     siteName: SITE.name,
-    title: "Konya Spot ve İkinci El Eşya Mağazası | Uğur Bey Spot",
+    title: "Konya Spot Eşya – Konya'nın Spotçusu | Uğur Bey Spot",
     description:
       "Konya'da güncel spot ve ikinci el mobilya, beyaz eşya, elektronik ürün seçeneklerini inceleyin.",
     images: [
@@ -51,7 +52,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Konya Spot ve İkinci El Eşya | Uğur Bey Spot",
+    title: "Konya Spot Eşya – Konya'nın Spotçusu | Uğur Bey Spot",
     description:
       "Konya'da ikinci el mobilya, beyaz eşya, elektronik ve spot ürün seçenekleri.",
     images: [BRAND_ASSETS.social],
@@ -113,6 +114,16 @@ const faqItems = [
       "İletişim sayfasındaki kanallardan ürünün fotoğraflarını, markasını, modelini ve mevcut durumunu göndererek değerlendirme talep edebilirsiniz.",
   },
   {
+    question: "Konya'da spotçu nasıl seçilir?",
+    answer:
+      "Ürün durumunu açıkça yazan, ürünü çalışırken gösteren, gerçek bir mağaza adresi olan ve satın aldığınız ürünü evinize taşıyabilen bir spotçu seçin. Fiyatı yalnızca ilandan değil, ürünü görerek karşılaştırın.",
+  },
+  {
+    question: "Selçuklu, Meram ve Karatay'a hizmet veriyor musunuz?",
+    answer:
+      "Evet. Mağazamız Karatay Erenler'de; Selçuklu, Meram ve Karatay'a teslimat ve eşya alımını kendi aracımızla yapıyoruz. Konya'nın diğer ilçelerine de rota günlerinde gidiyoruz.",
+  },
+  {
     question: "Ürünlerin teslimat durumu nasıl öğrenilir?",
     answer:
       "Teslimat kapsamı; ürünün ölçüsüne, teslimat adresine ve güncel mağaza planına göre değişebilir. Sipariş öncesinde mağazadan net bilgi almanız önerilir.",
@@ -127,7 +138,7 @@ export default function KonyaSpotPage() {
         "@type": "WebPage",
         "@id": `${PAGE_URL}/#webpage`,
         url: PAGE_URL,
-        name: "Konya Spot ve İkinci El Eşya Mağazası",
+        name: "Konya Spot Eşya – Konya'nın Spotçusu Uğur Bey Spot",
         description:
           "Konya'da spot ve ikinci el mobilya, beyaz eşya, elektronik ve ev yaşam ürünleri.",
         inLanguage: "tr-TR",
@@ -195,11 +206,11 @@ export default function KonyaSpotPage() {
 
             <div className={styles.heroGrid}>
               <div className={styles.heroContent}>
-                <span className={styles.eyebrow}>UĞUR BEY SPOT • KONYA</span>
+                <span className={styles.eyebrow}>UĞUR BEY SPOT • KONYA SPOTÇU</span>
 
                 <h1>
-                  Konya Spot ve
-                  <span> İkinci El Eşya Mağazası</span>
+                  Konya Spot Eşya
+                  <span> – Konya&apos;nın Spotçusu Uğur Bey Spot</span>
                 </h1>
 
                 <p className={styles.lead}>
@@ -338,6 +349,91 @@ export default function KonyaSpotPage() {
                 </div>
               </aside>
             </div>
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="spotcu-secimi">
+          <div className={styles.container}>
+            <div className={styles.contentGrid}>
+              <article className={styles.copy}>
+                <span className={styles.eyebrow}>REHBER</span>
+                <h2 id="spotcu-secimi">Konya&apos;da spotçu nasıl seçilir?</h2>
+
+                <p>
+                  Konya&apos;da &quot;spot&quot; denince çoğunlukla ikinci el ya da teşhirden çıkmış ev
+                  eşyası anlaşılır. Spotçu seçerken fiyat kadar, ürünün durumunun dürüstçe anlatılması
+                  ve satış sonrası ulaşılabilir olmak da önemlidir.
+                </p>
+
+                <ul className={styles.checkList}>
+                  <li>
+                    Gerçek bir mağaza adresi olsun; ürünü gidip görebileceğiniz bir yer, ilan
+                    sitesindeki tek fotoğraftan daha güvenlidir.
+                  </li>
+                  <li>
+                    Ürünün durumu açıkça yazılsın: çizik, eksik parça ya da onarım varsa satıştan önce
+                    söylenmeli.
+                  </li>
+                  <li>
+                    Beyaz eşyayı çalışırken görün; uzaktaysanız video isteyin. Buzdolabında soğutma,
+                    çamaşır makinesinde sıkma sesi en çok bakılacak yerdir.
+                  </li>
+                  <li>
+                    Teslimatı kim yapacak, ücret ne kadar, önceden netleşsin. Beyaz eşya dik
+                    taşınmalıdır.
+                  </li>
+                  <li>
+                    Eski eşyanızı da alan bir spotçu, yenisini alırken bütçenizi rahatlatır.
+                  </li>
+                </ul>
+
+                <p>
+                  Uğur Bey Spot, Karatay Erenler&apos;deki mağazasında bu ilkelerle çalışır: ürünü
+                  mağazada çalışırken görebilir, satmak istediğiniz eşya için{" "}
+                  <Link href="/esyani-sat">Eşyanı Sat</Link> sayfasından fotoğraf gönderebilirsiniz.
+                </p>
+              </article>
+
+              <aside className={styles.infoPanel}>
+                <span className={styles.eyebrow}>MERKEZ İLÇELER</span>
+                <h2>İlçenizdeki spotçu</h2>
+                <p>Selçuklu, Meram ve Karatay için ayrı sayfalarda stok, mesafe ve eşya alımı.</p>
+                <div className={styles.infoLinks}>
+                  {DISTRICTS_SORTED.filter((d) => d.tier === "merkez").map((d) => (
+                    <Link href={spotPath(d.slug)} key={d.slug}>
+                      <span>{d.name} spot eşya</span>
+                      <strong>Git →</strong>
+                    </Link>
+                  ))}
+                  <Link href={buyPath("selcuklu")}>
+                    <span>Spot eşya alan yer</span>
+                    <strong>Teklif →</strong>
+                  </Link>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </section>
+
+        <section className={`${styles.section} ${styles.softSection}`} aria-labelledby="ilceler">
+          <div className={styles.container}>
+            <header className={styles.sectionHeader}>
+              <div>
+                <span className={styles.eyebrow}>İLÇELER</span>
+                <h2 id="ilceler">Konya&apos;nın tüm ilçelerinde spot eşya</h2>
+              </div>
+              <p>
+                İlçenizi seçin; yaklaşık mesafeyi, satıştaki ürünleri ve eşya alım sürecini görün.
+                Tümü için <Link href="/bolgeler">bölgeler sayfasına</Link> bakın.
+              </p>
+            </header>
+            <ul className={styles.districtList}>
+              {DISTRICTS_SORTED.map((d) => (
+                <li key={d.slug}>
+                  <Link href={spotPath(d.slug)}>{d.name} spot</Link>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 

@@ -15,6 +15,7 @@ import Icon from "@/components/ui/icon";
 import QuickQuoteModal from "@/components/site/quick-quote-modal";
 import SellItemModal from "@/components/site/sell-item-modal";
 import SnapSend from "@/components/home/snap-send";
+import seoStyles from "@/components/home/home-seo.module.css";
 
 import {
   getBanners,
@@ -45,6 +46,22 @@ import type {
 
 const WHATSAPP_CATALOG_URL =
   "https://www.whatsapp.com/catalog/905520715689/?app_absent=0";
+
+/** Hero üst etiketi "Konya Spot Eşya" içersin (yerel arama sinyali); metin Firestore'dan gelir. */
+function heroEyebrow(eyebrow: string): string {
+  const text = eyebrow?.trim() || "";
+  if (/konya/i.test(text)) return text;
+  return text ? `KONYA SPOT EŞYA · ${text}` : "KONYA SPOT EŞYA";
+}
+
+const SEO_LINKS = [
+  { href: "/spot/selcuklu", label: "Selçuklu spot" },
+  { href: "/spot/meram", label: "Meram spotçu" },
+  { href: "/spot/karatay", label: "Karatay spot eşya" },
+  { href: "/esya-alan/selcuklu-spot-esya-alanlar", label: "Spot eşya alanlar" },
+  { href: "/konya-spot", label: "Konya spot rehberi" },
+  { href: "/bolgeler", label: "Tüm bölgeler" },
+] as const;
 
 export interface HomeData {
   content: HomepageContent;
@@ -361,11 +378,7 @@ export default function HomePageClient({
           <div className="site-container hero__grid">
             <div className="hero__content">
               <span className="eyebrow hero-enter hero-enter--one">
-                {
-                  content
-                    .hero
-                    .eyebrow
-                }
+                {heroEyebrow(content.hero.eyebrow)}
               </span>
 
               <h1 className="hero-enter hero-enter--two">
@@ -1544,6 +1557,43 @@ export default function HomePageClient({
               </div>
             </section>
           )}
+        <section
+          className={`section ${seoStyles.section}`}
+          aria-labelledby="konya-spot-seo"
+        >
+          <div className={`site-container ${seoStyles.inner}`}>
+            <div>
+              <span className="eyebrow">KONYA SPOT EŞYA</span>
+              <h2 id="konya-spot-seo" className={seoStyles.title}>
+                Konya Spot – Spotçu Uğur Bey
+              </h2>
+            </div>
+            <div className={seoStyles.copy}>
+              <p>
+                Konya&apos;da spot eşya arayanlar için Uğur Bey Spot, Karatay
+                Erenler&apos;deki mağazasında ikinci el buzdolabı, çamaşır
+                makinesi, koltuk takımı, televizyon ve daha birçok ev eşyasını
+                satıyor. Ürünlerin durumu ürün sayfasında açıkça yazar; isterseniz
+                mağazada çalışırken görürsünüz.
+              </p>
+              <p>
+                Evinizde fazla eşya varsa spotçuya satmak için fotoğrafını
+                göndermeniz yeterli: ön fiyatı söyleyelim, anlaşırsak gelip
+                alalım. Selçuklu, Meram ve Karatay başta olmak üzere Konya&apos;nın
+                bütün ilçelerinde ikinci el eşya alıp satıyoruz.
+              </p>
+              <ul className={seoStyles.chips}>
+                {SEO_LINKS.map((item) => (
+                  <li key={item.href}>
+                    <Link className={seoStyles.chip} href={item.href}>
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
       </div>
       <QuickQuoteModal
 
