@@ -114,3 +114,47 @@ export function getAttribution(): {
     lastTouch: readStorage(LAST_TOUCH_KEY),
   };
 }
+
+const ATTRIBUTION_KEYS = [
+  "utmSource",
+  "utmMedium",
+  "utmCampaign",
+  "utmTerm",
+  "utmContent",
+  "gclid",
+  "gbraid",
+  "wbraid",
+  "landingPage",
+  "referrer",
+  "capturedAt",
+] as const;
+
+function readTouch(raw: unknown): AttributionData | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const source = raw as Record<string, unknown>;
+  const result: AttributionData = {};
+  let found = false;
+  for (const key of ATTRIBUTION_KEYS) {
+    const value = source[key];
+    if (typeof value === "string" && value.trim()) {
+      result[key] = value.trim().slice(0, 500);
+      found = true;
+    }
+  }
+  return found ? result : undefined;
+}
+
+/**
+ * Firestore'daki `tracking` alanını ({ firstTouch, lastTouch }) güvenle okur.
+ * Admin listelerinde "Kaynak" bilgisini göstermek için kullanılır.
+ */
+export function parseLeadAttribution(raw: unknown):
+  | { firstTouch?: AttributionData; lastTouch?: AttributionData }
+  | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const source = raw as Record<string, unknown>;
+  const firstTouch = readTouch(source.firstTouch);
+  const lastTouch = readTouch(source.lastTouch);
+  if (!firstTouch && !lastTouch) return undefined;
+  return { firstTouch, lastTouch };
+}

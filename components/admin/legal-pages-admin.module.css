@@ -1,0 +1,6 @@
+/* Yasal metinler editörü */
+.stack {
+  min-width: 0;
+  display: grid;
+  gap: var(--a-s-4);
+}

@@ -1,0 +1,43 @@
+/* Hakkımızda editörü — istatistik satırı önizlemesi */
+.statRow {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  align-items: end;
+  gap: var(--a-s-4);
+}
+
+.statPreview {
+  min-height: 72px;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: var(--a-s-3) var(--a-s-4);
+  border-radius: var(--a-r-md);
+  background: var(--a-ink);
+  color: #fff;
+}
+
+.statPreview strong {
+  overflow: hidden;
+  color: var(--a-gold);
+  font-size: var(--a-fs-2xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statPreview span {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: var(--a-fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .statRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

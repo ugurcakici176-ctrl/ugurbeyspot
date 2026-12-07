@@ -10,6 +10,19 @@ import {
 } from "react";
 import { KeywordsField } from "@/components/admin/admin-form-utils";
 import AdminPageHeading from "@/components/admin/admin-page-heading";
+import {
+  DISCARD_CONFIRM,
+  SaveBar,
+  SectionedEditor,
+  useUnsavedChangesGuard,
+} from "@/components/admin/editor-kit";
+import {
+  EmptyState,
+  StatCard,
+  StatGrid,
+  useConfirm,
+  useToast,
+} from "@/components/admin/ui";
 import Icon from "@/components/ui/icon";
 import {
   deleteBrandAsset,
@@ -67,44 +80,44 @@ interface TabItem {
 const TABS: readonly TabItem[] = [
   {
     key: "overview",
-    label: "Genel",
-    description: "Sistem özeti",
+    label: "Genel bakış",
+    description: "Durum ve kısayollar",
     icon: "grid",
   },
   {
     key: "branding",
-    label: "Marka & Logo",
-    description: "Kurumsal kimlik",
+    label: "Marka ve logo",
+    description: "Logo, site adı, slogan",
     icon: "image",
   },
   {
     key: "contact",
     label: "İletişim",
-    description: "Mağaza ve sosyal",
+    description: "Telefon, adres, saatler",
     icon: "message-circle",
   },
   {
     key: "announcement",
-    label: "Header & Footer",
-    description: "Üst-alt alanlar",
+    label: "Üst ve alt alan",
+    description: "Menü, duyuru, footer",
     icon: "sparkles",
   },
   {
     key: "integrations",
-    label: "Ölçüm & Reklam",
-    description: "GA4, GTM, Ads, Pixel",
+    label: "Ölçüm ve reklam",
+    description: "GA4, Tag Manager, Ads, Pixel",
     icon: "search",
   },
   {
     key: "maintenance",
-    label: "Bakım Modu",
-    description: "Erişim kontrolü",
+    label: "Bakım modu",
+    description: "Siteyi geçici kapat",
     icon: "settings",
   },
   {
     key: "technical",
     label: "Teknik",
-    description: "Site davranışları",
+    description: "Adres, dil, varsayılan SEO",
     icon: "shield-check",
   },
 ];
@@ -267,7 +280,41 @@ function PanelHeading({
     </div>
   );
 }
+function SettingsGroup({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="control-group">
+      <header className="control-group__head">
+        <h3>{title}</h3>
+        {description && <p>{description}</p>}
+      </header>
+      <div className="control-group__body">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function snapshotOf(
+  site: SiteSettings,
+  global: ExtendedGlobalSettings,
+): string {
+  // updatedAt her kayıtta değişir; kirli durum hesabına katılmaz.
+  const { updatedAt: _ignored, ...rest } = global;
+  void _ignored;
+  return JSON.stringify([site, rest]);
+}
+
 export default function SettingsAdminClient() {
+  const toast = useToast();
+  const { confirm, dialog } = useConfirm();
   const [
     settings,
     setSettings,
@@ -324,6 +371,17 @@ export default function SettingsAdminClient() {
   ] = useState<string | null>(
     null,
   );
+  const [
+    savedSnapshot,
+    setSavedSnapshot,
+  ] = useState<string | null>(null);
+  const [
+    savedState,
+    setSavedState,
+  ] = useState<{
+    site: SiteSettings;
+    global: ExtendedGlobalSettings;
+  } | null>(null);
   // Firestore'da kayıtlı (yayındaki) logo dosyasının yolu. Eski logo
   // dosyası yalnızca yeni logo başarıyla KAYDEDİLDİKTEN sonra silinir.
   const savedLogoPathRef =
@@ -354,14 +412,29 @@ export default function SettingsAdminClient() {
         savedLogoPathRef.current =
           globalData.branding
             .logoStoragePath;
-        setSettings(
-          deepClone(siteData),
-        );
-        setGlobalSettings(
+        const loadedSite =
+          deepClone(siteData);
+        const loadedGlobal =
           cloneGlobalSettings(
             globalData,
+          );
+        setSettings(loadedSite);
+        setGlobalSettings(
+          loadedGlobal,
+        );
+        setSavedSnapshot(
+          snapshotOf(
+            loadedSite,
+            loadedGlobal,
           ),
         );
+        setSavedState({
+          site: deepClone(loadedSite),
+          global:
+            cloneGlobalSettings(
+              loadedGlobal,
+            ),
+        });
       } catch (reason: unknown) {
         console.error(
           "Settings load error:",
@@ -428,6 +501,78 @@ export default function SettingsAdminClient() {
     setMessage(null);
     setError(null);
   }
+
+  const isDirty =
+    savedSnapshot !== null &&
+    snapshotOf(
+      settings,
+      globalSettings,
+    ) !== savedSnapshot;
+
+  useUnsavedChangesGuard(
+    isDirty,
+    confirm,
+  );
+
+  const dirtyTabs = useMemo(() => {
+    const result = new Set<SettingsTab>();
+    if (!savedState) {
+      return result;
+    }
+    const changed = (
+      left: unknown,
+      right: unknown,
+    ) =>
+      JSON.stringify(left) !==
+      JSON.stringify(right);
+    if (
+      changed(settings.branding, savedState.site.branding) ||
+      changed(globalSettings.branding, savedState.global.branding)
+    ) {
+      result.add("branding");
+    }
+    if (changed(settings.contact, savedState.site.contact)) {
+      result.add("contact");
+    }
+    if (
+      changed(settings.header, savedState.site.header) ||
+      changed(settings.announcement, savedState.site.announcement) ||
+      changed(settings.footer, savedState.site.footer)
+    ) {
+      result.add("announcement");
+    }
+    if (changed(globalSettings.integrations, savedState.global.integrations)) {
+      result.add("integrations");
+    }
+    if (changed(globalSettings.maintenance, savedState.global.maintenance)) {
+      result.add("maintenance");
+    }
+    if (
+      changed(globalSettings.technical, savedState.global.technical) ||
+      changed(settings.seo, savedState.site.seo)
+    ) {
+      result.add("technical");
+    }
+    return result;
+  }, [settings, globalSettings, savedState]);
+
+  async function discardChanges(): Promise<void> {
+    if (!savedState) {
+      return;
+    }
+    if (!(await confirm(DISCARD_CONFIRM))) {
+      return;
+    }
+    setSettings(
+      deepClone(savedState.site),
+    );
+    setGlobalSettings(
+      cloneGlobalSettings(
+        savedState.global,
+      ),
+    );
+    clearMessages();
+  }
   async function handleLogoUpload(
     event: ChangeEvent<HTMLInputElement>,
   ): Promise<void> {
@@ -476,14 +621,19 @@ export default function SettingsAdminClient() {
           previousPath,
         );
       }
-      setMessage(
-        "Logo başarıyla yüklendi. Ayarları Kaydet butonuna basarak yayına alın.",
+      toast.info(
+        "Logo yüklendi",
+        "Yayına almak için ayarları kaydet.",
       );
     } catch (reason: unknown) {
-      setError(
+      const text =
         reason instanceof Error
           ? reason.message
-          : "Logo yüklenemedi.",
+          : "Logo yüklenemedi.";
+      setError(text);
+      toast.error(
+        "Logo yüklenemedi",
+        text,
       );
     } finally {
       setUploadingLogo(false);
@@ -1037,183 +1187,169 @@ export default function SettingsAdminClient() {
           normalizedGlobal,
         ),
       );
-      setMessage(
-        "Tüm site ayarları başarıyla kaydedildi ve kontrol merkezi güncellendi.",
+      setSavedSnapshot(
+        snapshotOf(
+          normalizedSite,
+          normalizedGlobal,
+        ),
+      );
+      setSavedState({
+        site: deepClone(
+          normalizedSite,
+        ),
+        global:
+          cloneGlobalSettings(
+            normalizedGlobal,
+          ),
+      });
+      toast.success(
+        "Site ayarları kaydedildi",
+        "Değişiklikler sitede yayında.",
       );
     } catch (reason: unknown) {
       console.error(
         "Settings save error:",
         reason,
       );
-      setError(
+      const text =
         reason instanceof Error
           ? reason.message
-          : "Ayarlar kaydedilemedi.",
+          : "Ayarlar kaydedilemedi.";
+      setError(text);
+      toast.error(
+        "Ayarlar kaydedilemedi",
+        text,
       );
     } finally {
       setSaving(false);
     }
   }
+  const pageHeading = (
+    <AdminPageHeading
+      eyebrow="SİSTEM"
+      title="Site ayarları"
+      description="Marka, iletişim bilgileri, üst ve alt alanlar, ölçüm kodları, bakım modu ve teknik ayarlar. Değişiklikler aşağıdaki Kaydet ile yayına alınır."
+    />
+  );
   if (loading) {
     return (
-      <div className="admin-panel admin-empty">
-        Gelişmiş site ayarları hazırlanıyor...
-      </div>
+      <>
+        {pageHeading}
+        <div
+          className="control-loading"
+          aria-busy="true"
+          aria-label="Site ayarları yükleniyor"
+        >
+          <span className="aui-skeleton" />
+          <span className="aui-skeleton" />
+          <span className="aui-skeleton" />
+        </div>
+      </>
     );
   }
   if (loadError) {
     return (
       <>
-        <AdminPageHeading
-          eyebrow="SITE CONTROL CENTER"
-          title="Site Ayarları"
-          description="Ayarlar yüklenemediği için düzenleme geçici olarak kapalı."
-        />
-        <div
-          className="admin-notice admin-notice--error"
-          role="alert"
-        >
-          {loadError}
-        </div>
-        <button
-          type="button"
-          className="admin-secondary-button"
-          onClick={() =>
-            window.location.reload()
+        {pageHeading}
+        <EmptyState
+          tone="error"
+          icon="alert-circle"
+          title="Ayarlar açılamadı"
+          description={loadError}
+          action={
+            <button
+              type="button"
+              className="admin-secondary-button"
+              onClick={() =>
+                window.location.reload()
+              }
+            >
+              Sayfayı yenile
+            </button>
           }
-        >
-          Sayfayı Yenile
-        </button>
+        />
       </>
     );
   }
   return (
     <>
-      <AdminPageHeading
-        eyebrow="SITE CONTROL CENTER"
-        title="Site Ayarları"
-        description="Marka kimliği, header-footer alanları, iletişim, duyuru, GA4, Tag Manager, Google Ads, Meta Pixel, bakım modu ve teknik site davranışlarını tek merkezden yönetin."
-      />
+      {dialog}
+      {pageHeading}
       <form
         className="control-center"
         onSubmit={handleSubmit}
       >
-        <section className="control-overview">
-          <article className="control-overview__hero">
-            <div>
-              <span>
-                UĞUR BEY SPOT CONTROL
-              </span>
-              <h2>
-                Tüm site.
-                <br />
-                Tek merkez.
-              </h2>
-              <p>
-                İçerik ayarlarından ölçüm sistemlerine kadar sitenin kritik yönetim katmanı tek kontrol panelinde.
-              </p>
-            </div>
-            <div className="control-overview__mark">
-              {globalSettings
-                .branding
-                .monogram ||
-                "UB"}
-            </div>
-          </article>
-          <article className="control-stat-card">
-            <span>
-              SITE STATUS
-            </span>
-            <strong>
-              {globalSettings
+        <div className="control-stats">
+        <StatGrid columns={3}>
+          <StatCard
+            label="Site durumu"
+            icon={
+              globalSettings
+                .maintenance
+                .enabled
+                ? "lock"
+                : "check"
+            }
+            tone={
+              globalSettings
+                .maintenance
+                .enabled
+                ? "danger"
+                : "success"
+            }
+            value={
+              globalSettings
                 .maintenance
                 .enabled
                 ? "Bakımda"
-                : "Yayında"}
-            </strong>
-            <StatusBadge
-              active={
-                !globalSettings
-                  .maintenance
-                  .enabled
-              }
-              activeText="Online"
-              passiveText="Bakım"
-            />
-          </article>
-          <article className="control-stat-card">
-            <span>
-              TRACKING
-            </span>
-            <strong>
-              {activeIntegrationCount}
-              /4
-            </strong>
-            <small>
-              Aktif ölçüm ve reklam bağlantısı
-            </small>
-          </article>
-          <article className="control-stat-card">
-            <span>
-              SOCIAL
-            </span>
-            <strong>
-              {activeSocialCount}
-              /6
-            </strong>
-            <small>
-              Aktif sosyal medya bağlantısı
-            </small>
-          </article>
-        </section>
-        <div className="control-layout">
-          <aside className="control-tabs">
-            <span className="control-tabs__label">
-              AYAR GRUPLARI
-            </span>
-            {TABS.map(
-              (tab) => (
-                <button
-                  type="button"
-                  key={tab.key}
-                  className={
-                    activeTab ===
-                    tab.key
-                      ? "is-active"
-                      : undefined
-                  }
-                  onClick={() => {
-                    clearMessages();
-                    setActiveTab(
-                      tab.key,
-                    );
-                  }}
-                >
-                  <span className="control-tabs__icon">
-                    <Icon
-                      name={tab.icon}
-                      size={18}
-                    />
-                  </span>
-                  <span className="control-tabs__text">
-                    <strong>
-                      {tab.label}
-                    </strong>
-                    <small>
-                      {
-                        tab.description
-                      }
-                    </small>
-                  </span>
-                  <Icon
-                    name="arrow-right"
-                    size={15}
-                  />
-                </button>
-              ),
-            )}
-          </aside>
-          <main className="control-content">
+                : "Yayında"
+            }
+            hint={
+              globalSettings
+                .maintenance
+                .enabled
+                ? "Ziyaretçiler bakım ekranını görüyor"
+                : "Site herkese açık"
+            }
+          />
+          <StatCard
+            label="Ölçüm ve reklam"
+            icon="bar-chart"
+            tone="info"
+            value={`${activeIntegrationCount}/4`}
+            hint="Aktif GA4, GTM, Ads, Pixel bağlantısı"
+          />
+          <StatCard
+            label="Sosyal medya"
+            icon="share"
+            tone="gold"
+            value={`${activeSocialCount}/6`}
+            hint="Sitede görünen hesap"
+          />
+        </StatGrid>
+        </div>
+        <SectionedEditor
+          title="Ayar grupları"
+          items={TABS.map(
+            (tab) => ({
+              value: tab.key,
+              label: tab.label,
+              description:
+                tab.description,
+              icon: tab.icon,
+              dirty:
+                dirtyTabs.has(
+                  tab.key,
+                ),
+            }),
+          )}
+          value={activeTab}
+          onChange={(tab) => {
+            clearMessages();
+            setActiveTab(tab);
+          }}
+        >
+          <div className="control-content">
             {message && (
               <div
                 className="admin-notice admin-notice--info"
@@ -1235,7 +1371,7 @@ export default function SettingsAdminClient() {
               <section className="control-panel">
                 <PanelHeading
                   eyebrow="GENEL BAKIŞ"
-                  title="Site Yönetim Merkezi"
+                  title="Genel bakış"
                   description="Site üzerindeki kritik sistemleri tek bakışta kontrol edin."
                 />
                 <div className="control-quick-grid">
@@ -1284,7 +1420,7 @@ export default function SettingsAdminClient() {
                 <div className="control-health">
                   <div className="control-health__heading">
                     <span>
-                      SYSTEM HEALTH
+                      BAĞLANTI DURUMU
                     </span>
                     <strong>
                       Bağlantı ve servis durumu
@@ -1391,8 +1527,8 @@ export default function SettingsAdminClient() {
               "branding" && (
               <section className="control-panel">
                 <PanelHeading
-                  eyebrow="BRAND SYSTEM"
-                  title="Marka ve Logo Yönetimi"
+                  eyebrow="MARKA"
+                  title="Marka ve logo"
                   description="Sitenin kurumsal kimliğini, logo kullanımını ve temel marka metinlerini yönetin."
                 />
                 <div className="brand-control-grid">
@@ -1730,11 +1866,12 @@ export default function SettingsAdminClient() {
               "contact" && (
               <section className="control-panel">
                 <PanelHeading
-                  eyebrow="BUSINESS DATA"
-                  title="İletişim ve Mağaza Bilgileri"
+                  eyebrow="İLETİŞİM"
+                  title="İletişim ve mağaza bilgileri"
                   description="Müşterilerin göreceği mağaza iletişim, adres, sosyal medya ve çalışma saati bilgilerini yönetin."
                 />
-                <div className="control-fields">
+                <div className="control-groups">
+                  <SettingsGroup title="Mağaza bilgileri" description="Telefon, WhatsApp, e-posta ve adres. Sitenin alt bilgisinde, iletişim sayfasında ve bakım ekranında kullanılır.">
                   <div className="admin-two-columns">
                     <label className="admin-field">
                       <span>
@@ -2025,9 +2162,8 @@ export default function SettingsAdminClient() {
                       }
                     />
                   </label>
-                  <div className="control-divider">
-                    SOSYAL MEDYA
-                  </div>
+                  </SettingsGroup>
+                  <SettingsGroup title="Sosyal medya" description="Adresi girilmiş ve açık olan hesaplar sitenin alt bilgisinde ikon olarak görünür.">
                   <div className="settings-social-grid">
                     {SOCIAL_PLATFORMS.map(
                       (
@@ -2059,6 +2195,8 @@ export default function SettingsAdminClient() {
                             </div>
                             <input
                               placeholder={`${platform.label} URL`}
+                              aria-label={`${platform.label} adresi`}
+                              inputMode="url"
                               value={
                                 link.url
                               }
@@ -2097,9 +2235,8 @@ export default function SettingsAdminClient() {
                       },
                     )}
                   </div>
-                  <div className="control-divider">
-                    ÇALIŞMA SAATLERİ
-                  </div>
+                  </SettingsGroup>
+                  <SettingsGroup title="Çalışma saatleri" description="İletişim sayfasında listelenir. Kapalı günleri işaretle; sıralama kaydederken korunur.">
                   <div className="settings-hours">
                     {[
                       ...settings
@@ -2120,7 +2257,7 @@ export default function SettingsAdminClient() {
                           index,
                         ) => (
                           <article
-                            className="settings-hours__row"
+                            className="settings-hours__row settings-hours__row--hours"
                             key={
                               item.id
                             }
@@ -2134,6 +2271,7 @@ export default function SettingsAdminClient() {
                               )}
                             </span>
                             <input
+                              aria-label="Gün adı"
                               value={
                                 item.dayLabel
                               }
@@ -2150,6 +2288,7 @@ export default function SettingsAdminClient() {
                               }
                             />
                             <input
+                              aria-label="Açılış saati"
                               type="time"
                               disabled={
                                 item.isClosed
@@ -2171,6 +2310,7 @@ export default function SettingsAdminClient() {
                               }
                             />
                             <input
+                              aria-label="Kapanış saati"
                               type="time"
                               disabled={
                                 item.isClosed
@@ -2192,6 +2332,7 @@ export default function SettingsAdminClient() {
                               }
                             />
                             <button
+                              aria-pressed={item.isClosed}
                               type="button"
                               className={
                                 item.isClosed
@@ -2241,6 +2382,7 @@ export default function SettingsAdminClient() {
                     />
                     Çalışma Günü Ekle
                   </button>
+                  </SettingsGroup>
                 </div>
               </section>
             )}
@@ -2248,14 +2390,12 @@ export default function SettingsAdminClient() {
               "announcement" && (
               <section className="control-panel">
                 <PanelHeading
-                  eyebrow="HEADER & FOOTER"
-                  title="Üst ve Alt Alan Yönetimi"
-                  description="Header navigasyonu, hızlı aksiyon butonu, duyuru bandı ve footer içeriklerini gelişmiş biçimde yönetin."
+                  eyebrow="ÜST VE ALT ALAN"
+                  title="Üst ve alt alan"
+                  description="Üst menü, duyuru şeridi ve sayfa sonundaki alt bilgi alanı."
                 />
-                <div className="control-fields">
-                  <div className="control-divider">
-                    HEADER
-                  </div>
+                <div className="control-groups">
+                  <SettingsGroup title="Üst menü (header)" description="Menüdeki sayfa adları ve sağ üstteki aksiyon butonu.">
                   <Switch
                     checked={
                       settings
@@ -2347,11 +2487,12 @@ export default function SettingsAdminClient() {
                     />
                   </label>
                   <div className="settings-hours">
-                    <article className="settings-hours__row">
+                    <article className="settings-hours__row settings-hours__row--nav">
                       <span>
                         01
                       </span>
                       <input
+                        aria-label="Menü adı"
                         value={
                           settings
                             .header
@@ -2382,15 +2523,17 @@ export default function SettingsAdminClient() {
                         }
                       />
                       <input
+                        aria-label="Sayfa adresi"
                         value="/"
                         disabled
                       />
                     </article>
-                    <article className="settings-hours__row">
+                    <article className="settings-hours__row settings-hours__row--nav">
                       <span>
                         02
                       </span>
                       <input
+                        aria-label="Menü adı"
                         value={
                           settings
                             .header
@@ -2423,15 +2566,17 @@ export default function SettingsAdminClient() {
                         }
                       />
                       <input
+                        aria-label="Sayfa adresi"
                         value="/hakkimizda"
                         disabled
                       />
                     </article>
-                    <article className="settings-hours__row">
+                    <article className="settings-hours__row settings-hours__row--nav">
                       <span>
                         03
                       </span>
                       <input
+                        aria-label="Menü adı"
                         value={
                           settings
                             .header
@@ -2464,15 +2609,17 @@ export default function SettingsAdminClient() {
                         }
                       />
                       <input
+                        aria-label="Sayfa adresi"
                         value="/urunler"
                         disabled
                       />
                     </article>
-                    <article className="settings-hours__row">
+                    <article className="settings-hours__row settings-hours__row--nav">
                       <span>
                         04
                       </span>
                       <input
+                        aria-label="Menü adı"
                         value={
                           settings
                             .header
@@ -2505,15 +2652,15 @@ export default function SettingsAdminClient() {
                         }
                       />
                       <input
+                        aria-label="Sayfa adresi"
                         value="/iletisim"
                         disabled
                       />
                     </article>
                   </div>
 
-                  <div className="control-divider">
-                    DUYURU BANDI
-                  </div>
+                  </SettingsGroup>
+                  <SettingsGroup title="Duyuru bandı" description="Sitenin en üstünde ince bir şerit. Kampanya ya da önemli bir duyuru için kullan.">
                   <Switch
                     checked={
                       settings
@@ -2607,9 +2754,8 @@ export default function SettingsAdminClient() {
                       }
                     />
                   </label>
-                  <div className="control-divider">
-                    FOOTER
-                  </div>
+                  </SettingsGroup>
+                  <SettingsGroup title="Alt bilgi (footer)" description="Sayfa sonundaki sütun başlıkları, kısa açıklama ve telif metni.">
                   <label className="admin-field">
                     <span>
                       Hızlı Linkler Başlığı
@@ -2797,9 +2943,8 @@ export default function SettingsAdminClient() {
                       }
                     />
                   </label>
-                  <div className="control-divider">
-                    YASAL LİNKLER
-                  </div>
+                  </SettingsGroup>
+                  <SettingsGroup title="Yasal bağlantılar" description="Alt bilgide telif satırının yanında listelenir. Metni ya da adresi boş satırlar kaydedilmez.">
                   <div className="settings-hours">
                     {settings.footer.legalLinks.map(
                       (
@@ -2808,7 +2953,7 @@ export default function SettingsAdminClient() {
                       ) => (
                         <article
                           key={item.id}
-                          className="settings-hours__row"
+                          className="settings-hours__row settings-hours__row--link"
                         >
                           <span>
                             {String(
@@ -2819,6 +2964,7 @@ export default function SettingsAdminClient() {
                             )}
                           </span>
                           <input
+                            aria-label="Bağlantı metni"
                             placeholder="Link başlığı"
                             value={
                               item.label
@@ -2836,6 +2982,7 @@ export default function SettingsAdminClient() {
                             }
                           />
                           <input
+                            aria-label="Bağlantı adresi"
                             placeholder="/kvkk-aydinlatma-metni"
                             value={
                               item.href
@@ -2883,6 +3030,7 @@ export default function SettingsAdminClient() {
                     />
                     Yasal Link Ekle
                   </button>
+                  </SettingsGroup>
                 </div>
               </section>
             )}
@@ -2890,8 +3038,8 @@ export default function SettingsAdminClient() {
               "integrations" && (
               <section className="control-panel">
                 <PanelHeading
-                  eyebrow="DATA & AD SYSTEMS"
-                  title="Analitik, Tag ve Reklam Bağlantıları"
+                  eyebrow="ÖLÇÜM VE REKLAM"
+                  title="Ölçüm ve reklam bağlantıları"
                   description="Google Analytics 4, Google Tag Manager, Google Ads ve Meta Pixel bağlantılarını tek merkezden yönetin."
                 >
                   <StatusBadge
@@ -2927,6 +3075,9 @@ export default function SettingsAdminClient() {
                       />
                       <button
                         type="button"
+                        role="switch"
+                        aria-checked={globalSettings.integrations.ga4.enabled}
+                        aria-label="Google Analytics 4 bağlantısı"
                         className={
                           `control-toggle ${
                             globalSettings
@@ -3029,6 +3180,9 @@ export default function SettingsAdminClient() {
                       />
                       <button
                         type="button"
+                        role="switch"
+                        aria-checked={globalSettings.integrations.gtm.enabled}
+                        aria-label="Google Tag Manager bağlantısı"
                         className={
                           `control-toggle ${
                             globalSettings
@@ -3177,6 +3331,9 @@ export default function SettingsAdminClient() {
                       />
                       <button
                         type="button"
+                        role="switch"
+                        aria-checked={globalSettings.integrations.googleAds.enabled}
+                        aria-label="Google Ads bağlantısı"
                         className={
                           `control-toggle ${
                             globalSettings
@@ -3319,6 +3476,9 @@ export default function SettingsAdminClient() {
                       />
                       <button
                         type="button"
+                        role="switch"
+                        aria-checked={globalSettings.integrations.metaPixel.enabled}
+                        aria-label="Meta Pixel bağlantısı"
                         className={
                           `control-toggle ${
                             globalSettings
@@ -3406,9 +3566,9 @@ export default function SettingsAdminClient() {
               "maintenance" && (
               <section className="control-panel">
                 <PanelHeading
-                  eyebrow="ACCESS CONTROL"
-                  title="Bakım Modu"
-                  description="Ziyaretçi erişimini kapatın, kurumsal bakım ekranını yönetin ve admin bypass davranışını ayarlayın."
+                  eyebrow="BAKIM MODU"
+                  title="Bakım modu"
+                  description="Siteyi geçici olarak ziyaretçilere kapat ve bakım ekranında ne yazacağını belirle."
                 >
                   <StatusBadge
                     active={
@@ -3433,7 +3593,7 @@ export default function SettingsAdminClient() {
                 >
                   <div>
                     <span>
-                      PUBLIC SITE STATUS
+                      SİTE DURUMU
                     </span>
                     <strong>
                       {globalSettings
@@ -3447,11 +3607,14 @@ export default function SettingsAdminClient() {
                         .maintenance
                         .enabled
                         ? "Normal ziyaretçiler bakım ekranını görecek."
-                        : "Public site tüm ziyaretçilere açık."}
+                        : "Site tüm ziyaretçilere açık."}
                     </p>
                   </div>
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={globalSettings.maintenance.enabled}
+                    aria-label="Bakım modu"
                     className={
                       `control-toggle ${
                         globalSettings
@@ -3488,8 +3651,8 @@ export default function SettingsAdminClient() {
                       .maintenance
                       .allowAdminBypass
                   }
-                  label="Admin bypass"
-                  description="Aktif admin kullanıcıları bakım modunda public siteyi görüntüleyebilir."
+                  label="Yöneticiler siteyi görebilsin"
+                  description="Bakım modu açıkken giriş yapmış yöneticiler siteyi normal hâliyle görür; değişiklikleri kontrol edebilirsin."
                   onChange={(
                     checked,
                   ) =>
@@ -3508,7 +3671,8 @@ export default function SettingsAdminClient() {
                     )
                   }
                 />
-                <div className="control-fields">
+                <div className="control-groups">
+                  <SettingsGroup title="Bakım ekranı metinleri" description="Bakım modu açıkken ziyaretçilerin gördüğü sayfadaki yazılar.">
                   <label className="admin-field">
                     <span>
                       Üst Küçük Metin
@@ -3665,9 +3829,8 @@ export default function SettingsAdminClient() {
                     </label>
                   </div>
 
-                  <div className="control-divider">
-                    BAKIM EKRANI İLETİŞİM
-                  </div>
+                  </SettingsGroup>
+                  <SettingsGroup title="İletişim butonu" description="Bakım ekranında ziyaretçiyi telefona ya da WhatsApp’a yönlendiren buton.">
 
                   <Switch
                     checked={
@@ -3751,10 +3914,11 @@ export default function SettingsAdminClient() {
                       />
                     </label>
                   </div>
-
+                  </SettingsGroup>
+                  <SettingsGroup title="Önizleme" description="Bakım modu açılınca ziyaretçinin göreceği ekran. Yazdıkça güncellenir.">
                   <div className="maintenance-preview">
                     <span className="maintenance-preview__eyebrow">
-                      CANLI BAKIM EKRANI
+                      CANLI ÖNİZLEME
                     </span>
 
                     <div className="maintenance-preview__window">
@@ -3838,6 +4002,7 @@ export default function SettingsAdminClient() {
                       </div>
                     </div>
                   </div>
+                  </SettingsGroup>
                 </div>
               </section>
             )}
@@ -3845,12 +4010,13 @@ export default function SettingsAdminClient() {
             {activeTab === "technical" && (
               <section className="control-panel">
                 <PanelHeading
-                  eyebrow="TECHNICAL CONTROL"
-                  title="Teknik Site Ayarları"
-                  description="Canlı site adresi, yerel ayarlar ve genel frontend davranışlarını yönetin."
+                  eyebrow="TEKNİK"
+                  title="Teknik ayarlar"
+                  description="Site adresi, dil ve para birimi, site davranışları ve varsayılan SEO."
                 />
 
-                <div className="control-fields">
+                <div className="control-groups">
+                  <SettingsGroup title="Site adresi ve yerel ayarlar" description="Canlı alan adı, dil, saat dilimi ve para birimi. Paylaşım bağlantıları ve site haritası bu adresi kullanır.">
                   <label className="admin-field">
                     <span>
                       Canlı Site URL
@@ -3972,9 +4138,8 @@ export default function SettingsAdminClient() {
                     />
                   </label>
 
-                  <div className="control-divider">
-                    FRONTEND DAVRANIŞLARI
-                  </div>
+                  </SettingsGroup>
+                  <SettingsGroup title="Site davranışları" description="Animasyon ve yükleme tercihleri. Yavaş cihazlarda animasyonları kapatmak siteyi hızlandırır.">
 
                   <Switch
                     checked={
@@ -4075,7 +4240,7 @@ export default function SettingsAdminClient() {
                   <div className="technical-status-grid">
                     <article className="technical-status-card">
                       <span>
-                        SITE URL
+                        SİTE ADRESİ
                       </span>
 
                       <strong>
@@ -4099,7 +4264,7 @@ export default function SettingsAdminClient() {
 
                     <article className="technical-status-card">
                       <span>
-                        LOCALE
+                        DİL
                       </span>
 
                       <strong>
@@ -4122,7 +4287,7 @@ export default function SettingsAdminClient() {
 
                     <article className="technical-status-card">
                       <span>
-                        TIMEZONE
+                        SAAT DİLİMİ
                       </span>
 
                       <strong>
@@ -4145,7 +4310,7 @@ export default function SettingsAdminClient() {
 
                     <article className="technical-status-card">
                       <span>
-                        CURRENCY
+                        PARA BİRİMİ
                       </span>
 
                       <strong>
@@ -4166,9 +4331,8 @@ export default function SettingsAdminClient() {
                       />
                     </article>
                   </div>
-                  <div className="control-divider">
-                    SEO VARSAYILANLARI
-                  </div>
+                  </SettingsGroup>
+                  <SettingsGroup title="Varsayılan SEO" description="Kendi SEO ayarı olmayan sayfalarda kullanılır. Sayfa bazında ayar için İçerik › SEO menüsünü kullan.">
 
                   <label className="admin-field">
                     <span>
@@ -4392,44 +4556,29 @@ export default function SettingsAdminClient() {
                       )
                     }
                   />
+                  </SettingsGroup>
                 </div>
               </section>
             )}
-          </main>
-        </div>
-
-        <div className="control-save-bar">
-          <div>
-            <span>
-              SITE CONTROL CENTER
-            </span>
-
-            <strong>
-              Tüm site ve global ayarları kaydet
-            </strong>
           </div>
-
-          <button
-            type="submit"
-            className="admin-primary-button admin-primary-button--large"
-            disabled={
-              saving ||
-              uploadingLogo ||
-              Boolean(loadError)
-            }
-          >
-            <Icon
-              name="save"
-              size={19}
-            />
-
-            {saving
-              ? "Kaydediliyor..."
-              : uploadingLogo
-                ? "Logo yükleniyor..."
-                : "Tüm Ayarları Kaydet"}
-          </button>
-        </div>
+        </SectionedEditor>
+        <SaveBar
+          dirty={isDirty}
+          saving={saving}
+          disabled={
+            uploadingLogo ||
+            Boolean(loadError)
+          }
+          saveLabel={
+            uploadingLogo
+              ? "Logo yükleniyor…"
+              : "Ayarları kaydet"
+          }
+          dirtyHint="Site ve global ayarlar birlikte kaydedilir."
+          onDiscard={() =>
+            void discardChanges()
+          }
+        />
       </form>
     </>
   );

@@ -2,6 +2,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDocs,
   updateDoc,
@@ -49,13 +50,20 @@ export async function updateBanner(
   id: string,
   values: Partial<Omit<CampaignBanner, "id" | "createdAt" | "updatedAt">>,
 ): Promise<void> {
-  await updateDoc(
-    doc(db, COLLECTIONS.banners, id),
-    stripUndefined({
-      ...values,
-      updatedAt: new Date().toISOString(),
-    }),
-  );
+  const payload: Record<string, unknown> = stripUndefined({
+    ...values,
+    updatedAt: new Date().toISOString(),
+  });
+
+  // Görsel kaldırıldıysa alanı Firestore'dan sil (stripUndefined undefined
+  // değerleri düşürdüğü için aksi hâlde eski görsel kalırdı).
+  for (const key of ["desktopImage", "mobileImage"] as const) {
+    if (key in values && !values[key]) {
+      payload[key] = deleteField();
+    }
+  }
+
+  await updateDoc(doc(db, COLLECTIONS.banners, id), payload);
 }
 
 export async function deleteBanner(id: string): Promise<void> {

@@ -6435,20 +6435,6 @@ button {
     text-align: center;
   }
 
-  .sell-admin__detail {
-    padding: 18px 14px;
-  }
-
-  .sell-admin__actions {
-    align-items: stretch;
-    flex-direction: column-reverse;
-  }
-
-  .sell-admin__actions .button {
-    width: 100%;
-    justify-content: center;
-  }
-
   .quick-quote-modal__header>div,
   .quick-quote-products,
   .quick-quote-field {
@@ -6506,8 +6492,7 @@ button {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sell-upload__previews,
-  .sell-admin__gallery {
+  .sell-upload__previews {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -6743,10 +6728,7 @@ button {
 
 .sell-form input,
 .sell-form select,
-.sell-form textarea,
-.sell-admin input,
-.sell-admin select,
-.sell-admin textarea {
+.sell-form textarea {
   width: 100%;
   border: 1px solid #ddd9cf;
   border-radius: 13px;
@@ -6963,238 +6945,6 @@ button {
   line-height: 1.7;
 }
 
-.sell-admin__metrics {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin: 24px 0;
-}
-
-.sell-admin__metrics>div {
-  position: relative;
-  display: grid;
-  gap: 8px;
-  padding: 22px;
-  border: 1px solid #e6e3dc;
-  border-radius: 18px;
-  background: #fff;
-}
-
-.sell-admin__metrics span {
-  color: #77736a;
-  font-size: 12px;
-}
-
-.sell-admin__metrics strong {
-  font-size: 30px;
-}
-
-.sell-admin__metrics svg {
-  position: absolute;
-  top: 22px;
-  right: 22px;
-  color: #a77b3e;
-}
-
-.sell-admin__toolbar {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.sell-admin__toolbar label {
-  position: relative;
-  flex: 1;
-}
-
-.sell-admin__toolbar label svg {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-}
-
-.sell-admin__toolbar label input {
-  padding-left: 44px;
-}
-
-.sell-admin__toolbar select {
-  width: 210px;
-}
-
-.sell-admin__workspace {
-  display: grid;
-  grid-template-columns: 350px 1fr;
-  min-height: 650px;
-  overflow: hidden;
-  border: 1px solid #e1ded6;
-  border-radius: 22px;
-  background: #fff;
-}
-
-.sell-admin__list {
-  overflow: auto;
-  border-right: 1px solid #e6e3dc;
-}
-
-.sell-admin__list>p {
-  padding: 24px;
-  color: #77736a;
-}
-
-.sell-admin__list>button {
-  position: relative;
-  display: grid;
-  width: 100%;
-  grid-template-columns: 72px 1fr;
-  gap: 13px;
-  padding: 14px;
-  border: 0;
-  border-bottom: 1px solid #eeeae3;
-  text-align: left;
-  background: #fff;
-}
-
-.sell-admin__list>button.is-active {
-  background: #f2efe7;
-  box-shadow: inset 3px 0 #a77b3e;
-}
-
-.sell-admin__list img {
-  width: 72px;
-  height: 72px;
-  border-radius: 12px;
-  object-fit: cover;
-}
-
-.sell-admin__list button>span {
-  min-width: 0;
-  display: grid;
-  align-content: center;
-  gap: 4px;
-}
-
-.sell-admin__list small,
-.sell-admin__list em {
-  overflow: hidden;
-  color: #7b786f;
-  font-size: 11px;
-  font-style: normal;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sell-admin__list b {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  padding: 4px 7px;
-  border-radius: 10px;
-  color: #705126;
-  background: #f2e7d6;
-  font-size: 9px;
-}
-
-.sell-admin__detail {
-  overflow: auto;
-  padding: 28px;
-}
-
-.sell-admin__gallery {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-}
-
-.sell-admin__gallery a {
-  aspect-ratio: 1.25;
-  overflow: hidden;
-  border-radius: 13px;
-}
-
-.sell-admin__gallery img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.sell-admin__identity {
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  align-items: center;
-  margin: 28px 0;
-}
-
-.sell-admin__identity h2 {
-  margin: 5px 0;
-}
-
-.sell-admin__identity p {
-  margin: 0;
-  color: #6f6b62;
-}
-
-.sell-admin dl {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 10px;
-}
-
-.sell-admin dl div {
-  padding: 14px;
-  border-radius: 12px;
-  background: #f3f1ec;
-}
-
-.sell-admin dt {
-  color: #7c786f;
-  font-size: 10px;
-}
-
-.sell-admin dd {
-  margin: 5px 0 0;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.sell-admin__edit {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 24px;
-}
-
-.sell-admin__edit label {
-  display: grid;
-  gap: 7px;
-}
-
-.sell-admin__edit label span {
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.sell-admin__edit .wide {
-  grid-column: 1/-1;
-}
-
-.sell-admin__edit textarea {
-  min-height: 100px;
-}
-
-.sell-admin__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 18px;
-}
-
-.sell-admin__empty {
-  display: grid;
-  place-items: center;
-  color: #77736a;
-}
-
 @media (max-width: 900px) {
   .sell-home__card {
     grid-template-columns: 1fr;
@@ -7206,20 +6956,6 @@ button {
 
   .sell-form__grid {
     grid-template-columns: 1fr 1fr;
-  }
-
-  .sell-admin__workspace {
-    grid-template-columns: 1fr;
-  }
-
-  .sell-admin__list {
-    max-height: 350px;
-    border-right: 0;
-    border-bottom: 1px solid #ddd;
-  }
-
-  .sell-admin dl {
-    grid-template-columns: repeat(2, 1fr);
   }
 }
 
@@ -7269,35 +7005,6 @@ button {
 
   .sell-upload__previews {
     grid-template-columns: repeat(3, 1fr);
-  }
-
-  .sell-admin__metrics {
-    grid-template-columns: 1fr;
-  }
-
-  .sell-admin__toolbar {
-    flex-direction: column;
-  }
-
-  .sell-admin__toolbar select {
-    width: 100%;
-  }
-
-  .sell-admin__gallery {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .sell-admin__identity {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .sell-admin__edit {
-    grid-template-columns: 1fr;
-  }
-
-  .sell-admin__edit .wide {
-    grid-column: auto;
   }
 
   .account-sell-requests {

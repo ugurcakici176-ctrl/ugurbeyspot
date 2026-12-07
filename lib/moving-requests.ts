@@ -7,7 +7,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 
-import { getAttribution } from "@/lib/attribution";
+import { getAttribution, parseLeadAttribution } from "@/lib/attribution";
 import { auth, db } from "@/lib/firebase";
 import {
   MOVING_EXTRAS,
@@ -17,6 +17,7 @@ import {
   type MovingEstimate,
   type MovingServiceId,
 } from "@/lib/moving-data";
+import type { LeadAttribution } from "@/lib/types";
 import { stripUndefined } from "@/lib/utils";
 
 /**
@@ -101,6 +102,8 @@ export interface MovingRequest {
   note?: string;
   estimate?: MovingRequestEstimate;
   sourcePage?: string;
+  /** Reklam / kaynak bilgisi (getAttribution). Yalnız okunur. */
+  tracking?: LeadAttribution;
   status: MovingRequestStatus;
   adminNote?: string;
   quotedPrice?: number;
@@ -208,6 +211,7 @@ function mapRequest(id: string, raw: unknown): MovingRequest {
           }
         : undefined,
     sourcePage: text("sourcePage"),
+    tracking: parseLeadAttribution(data.tracking),
     status: status && status in MOVING_STATUS_LABELS ? status : "new",
     adminNote: text("adminNote"),
     quotedPrice: typeof data.quotedPrice === "number" ? data.quotedPrice : undefined,

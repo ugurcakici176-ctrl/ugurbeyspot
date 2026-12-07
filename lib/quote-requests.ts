@@ -8,7 +8,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 
-import { getAttribution } from "@/lib/attribution";
+import { getAttribution, parseLeadAttribution } from "@/lib/attribution";
 import {
   COLLECTIONS,
   CONTACT_LIMITS,
@@ -264,6 +264,8 @@ function mapQuoteRequest(
       typeof source.sourcePage === "string"
         ? source.sourcePage
         : undefined,
+
+    tracking: parseLeadAttribution(source.tracking),
 
     adminNote:
       typeof source.adminNote === "string"

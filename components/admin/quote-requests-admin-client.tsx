@@ -1,77 +1,65 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useMemo, useState } from "react";
 
 import {
-  buildAdminWhatsappHref,
   formatAdminPriceInput,
   parseAdminPrice,
   useCanDeleteRecords,
 } from "@/components/admin/admin-form-utils";
-import AdminPageHeading from "@/components/admin/admin-page-heading";
+import {
+  AttributionPanel,
+  ContactBar,
+  ErrorBanner,
+  Facts,
+  firstName,
+  getErrorMessage,
+  LeadCell,
+  leadStyles as ls,
+  LeadPage,
+  normalizeSearch,
+  Quote,
+  RequestsNav,
+  Section,
+  SheetFooter,
+  SourceTag,
+  StatusPipeline,
+  summarizeSource,
+  TimeCell,
+  Timeline,
+  useLeadFeedback,
+  useNowMs,
+  useRequestList,
+} from "@/components/admin/requests/lead-kit";
+import {
+  DataTable,
+  EmptyState,
+  FilterChips,
+  LoadMore,
+  PageHeader,
+  RequestStatusBadge,
+  SearchInput,
+  Sheet,
+  StatCard,
+  StatGrid,
+  useConfirm,
+  usePaged,
+} from "@/components/admin/ui";
 import Icon from "@/components/ui/icon";
-
 import {
   deleteQuickQuoteRequest,
   getQuickQuoteRequests,
   updateQuickQuoteRequestByAdmin,
 } from "@/lib/quote-requests";
+import type { QuoteRequest, QuoteRequestStatus } from "@/lib/types";
+import { formatCurrency } from "@/lib/utils";
 
-import type {
-  QuoteRequest,
-  QuoteRequestStatus,
-} from "@/lib/types";
+type QuoteFilter = "all" | QuoteRequestStatus;
 
-import {
-  formatCurrency,
-  formatDate,
-} from "@/lib/utils";
+const FLOW: QuoteRequestStatus[] = ["new", "reviewing", "offered"];
+const SIDE: QuoteRequestStatus[] = ["closed"];
 
-type QuoteFilter =
-  | "all"
-  | QuoteRequestStatus;
-
-const STATUS_OPTIONS: Array<{
-  value: QuoteRequestStatus;
-  label: string;
-}> = [
-  {
-    value: "new",
-    label: "Yeni",
-  },
-  {
-    value: "reviewing",
-    label: "İnceleniyor",
-  },
-  {
-    value: "offered",
-    label: "Teklif Verildi",
-  },
-  {
-    value: "closed",
-    label: "Kapatıldı",
-  },
-];
-
-const STATUS_LABELS: Record<
-  QuoteRequestStatus,
-  string
-> = {
-  new: "Yeni",
-  reviewing: "İnceleniyor",
-  offered: "Teklif Verildi",
-  closed: "Kapatıldı",
-};
-
-const BUDGET_LABELS: Record<
-  string,
-  string
-> = {
+const BUDGET_LABELS: Record<string, string> = {
   "0-5000": "0 – 5.000 TL",
   "5000-15000": "5.000 – 15.000 TL",
   "15000-50000": "15.000 – 50.000 TL",
@@ -79,1577 +67,537 @@ const BUDGET_LABELS: Record<
   belirsiz: "Birlikte netleştirilecek",
 };
 
-const URGENCY_LABELS: Record<
-  string,
-  string
-> = {
+const URGENCY_LABELS: Record<string, string> = {
   acil: "Acil, 24–48 saat",
   "1-7-gun": "1–7 gün",
   "1-4-hafta": "1–4 hafta",
   esnek: "Esnek",
 };
 
-function normalizeText(
-  value: string,
-): string {
-  return value
-    .toLocaleLowerCase("tr-TR")
-    .trim();
+const PURCHASE_LABELS: Record<string, string> = {
+  single: "Tek ürün",
+  bundle: "Toplu / set",
+  unsure: "Kararsız",
+};
+
+const CONDITION_LABELS: Record<string, string> = {
+  new: "Sıfır",
+  used: "İkinci el",
+  mixed: "Fark etmez",
+};
+
+const DELIVERY_LABELS: Record<string, string> = {
+  store: "Mağazadan alım",
+  delivery: "Adrese teslim",
+  installation: "Teslim + kurulum",
+};
+
+function productsTotal(request: QuoteRequest): number {
+  return request.selectedProducts.reduce((total, product) => total + product.price, 0);
 }
 
-function getSelectedProductsTotal(
-  request: QuoteRequest,
-): number {
-  return request.selectedProducts.reduce(
-    (total, product) =>
-      total + product.price,
-    0,
-  );
+function headline(request: QuoteRequest): string {
+  return request.answers.need || request.selectedProducts[0]?.title || "Genel teklif talebi";
 }
 
-function getInitials(
-  fullName: string,
-): string {
-  const parts = fullName
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+function estimateText(request: QuoteRequest): string {
+  const estimate = request.estimate;
+  if (!estimate || (!estimate.min && !estimate.max)) return "";
+  if (estimate.min === estimate.max) return formatCurrency(estimate.min);
+  return `${formatCurrency(estimate.min)} – ${formatCurrency(estimate.max)}`;
+}
 
-  return parts
-    .slice(0, 2)
-    .map((part) =>
-      part
-        .slice(0, 1)
-        .toLocaleUpperCase("tr-TR"),
-    )
-    .join("") || "MT";
+function quoteWhatsappText(request: QuoteRequest, price: number | null): string {
+  const items = request.selectedProducts.map((item) => item.title).slice(0, 3).join(", ");
+  let text = `Merhaba ${firstName(request.fullName)}, Uğur Bey Spot'tan yazıyoruz. Teklif talebinizi aldık`;
+  text += items ? ` (${items}).` : ".";
+  text += price ? ` Size özel fiyatımız ${formatCurrency(price)}.` : " Detayları konuşmak için uygun musunuz?";
+  return text;
 }
 
 export default function QuoteRequestsAdminClient() {
-  const canDelete =
-    useCanDeleteRecords();
+  const list = useRequestList(getQuickQuoteRequests, "Teklif talepleri yüklenemedi.");
+  const { items, loading, error, reload, open, setOpenId } = list;
+  const nowMs = useNowMs();
+  const [filter, setFilter] = useState<QuoteFilter>("all");
+  const [search, setSearch] = useState("");
 
-  const [
-    requests,
-    setRequests,
-  ] = useState<QuoteRequest[]>([]);
+  const counts = useMemo(() => {
+    const result: Record<QuoteFilter, number> = { all: items.length, new: 0, reviewing: 0, offered: 0, closed: 0 };
+    for (const item of items) result[item.status] += 1;
+    return result;
+  }, [items]);
 
-  const [
-    selectedId,
-    setSelectedId,
-  ] = useState<string | null>(
-    null,
-  );
+  const stats = useMemo(() => {
+    const offeredTotal = items.reduce((sum, item) => sum + (item.offeredPrice ?? 0), 0);
+    const ads = items.filter((item) => summarizeSource(item.tracking).tone === "ads").length;
+    return { offeredTotal, ads };
+  }, [items]);
 
-  const [
-    filter,
-    setFilter,
-  ] = useState<QuoteFilter>(
-    "all",
-  );
+  const visible = useMemo(() => {
+    const term = normalizeSearch(search);
+    return items.filter((item) => {
+      if (filter !== "all" && item.status !== filter) return false;
+      if (!term) return true;
+      const touch = item.tracking?.lastTouch ?? item.tracking?.firstTouch;
+      return normalizeSearch(
+        [
+          item.fullName,
+          item.phone,
+          item.email,
+          item.answers.need,
+          item.answers.additionalNotes,
+          item.adminNote,
+          touch?.utmCampaign,
+          touch?.utmSource,
+          ...item.selectedProducts.map((product) => product.title),
+        ].join(" "),
+      ).includes(term);
+    });
+  }, [items, filter, search]);
 
-  const [
-    searchText,
-    setSearchText,
-  ] = useState("");
+  const paged = usePaged(visible, 25, `${filter}|${search}`);
 
-  const [
-    loading,
-    setLoading,
-  ] = useState(true);
-
-  const [
-    runningAction,
-    setRunningAction,
-  ] = useState(false);
-
-  const [
-    actionError,
-    setActionError,
-  ] = useState<string | null>(
-    null,
-  );
-
-  const [
-    actionSuccess,
-    setActionSuccess,
-  ] = useState<string | null>(
-    null,
-  );
-
-  const [
-    draftStatus,
-    setDraftStatus,
-  ] =
-    useState<QuoteRequestStatus>(
-      "new",
-    );
-
-  const [
-    offeredPriceText,
-    setOfferedPriceText,
-  ] = useState("");
-
-  const [
-    adminNote,
-    setAdminNote,
-  ] = useState("");
-
-  const loadRequests =
-    useCallback(
-      async (
-        preferredId?: string | null,
-      ): Promise<void> => {
-        setLoading(true);
-        setActionError(null);
-
-        try {
-          const items =
-            await getQuickQuoteRequests();
-
-          setRequests(items);
-
-          setSelectedId(
-            (current) => {
-              const wantedId =
-                preferredId ??
-                current;
-
-              if (
-                wantedId &&
-                items.some(
-                  (item) =>
-                    item.id ===
-                    wantedId,
-                )
-              ) {
-                return wantedId;
-              }
-
-              return (
-                items[0]?.id ??
-                null
-              );
-            },
-          );
-        } catch (
-          reason: unknown
-        ) {
-          setActionError(
-            reason instanceof Error
-              ? reason.message
-              : "Teklif talepleri yüklenemedi.",
-          );
-        } finally {
-          setLoading(false);
+  return (
+    <LeadPage>
+      <RequestsNav />
+      <PageHeader
+        eyebrow="TALEPLER"
+        title="Hızlı teklifler"
+        description="Müşteri taleplerini incele, fiyatlandır ve tek dokunuşla ara ya da WhatsApp'tan yaz."
+        actions={
+          <button type="button" className="admin-secondary-button" onClick={() => void reload()} disabled={loading}>
+            <Icon name="refresh" size={16} /> Yenile
+          </button>
         }
-      },
-      [],
-    );
+      />
 
-  useEffect(() => {
-    const timeoutId =
-      window.setTimeout(() => {
-        void loadRequests();
-      }, 0);
+      <ErrorBanner message={error} onRetry={() => void reload()} />
 
-    return () => {
-      window.clearTimeout(
-        timeoutId,
-      );
-    };
-  }, [loadRequests]);
+      <StatGrid>
+        <StatCard
+          icon="inbox"
+          tone="ink"
+          label="Toplam talep"
+          value={counts.all}
+          hint={stats.ads ? `${stats.ads} tanesi Google Ads'ten` : undefined}
+          loading={loading}
+        />
+        <StatCard
+          icon="sparkles"
+          tone={counts.new > 0 ? "gold" : "default"}
+          label="Yeni bekleyen"
+          value={counts.new}
+          hint={counts.new > 0 ? "İlk dönüşü bekliyor" : "Hepsine dönülmüş"}
+          loading={loading}
+        />
+        <StatCard icon="eye" tone="info" label="İnceleniyor" value={counts.reviewing} loading={loading} />
+        <StatCard
+          icon="tag"
+          tone="success"
+          label="Teklif verilen"
+          value={counts.offered}
+          hint={stats.offeredTotal ? `Toplam ${formatCurrency(stats.offeredTotal)}` : undefined}
+          loading={loading}
+        />
+      </StatGrid>
 
-  const selected =
-    useMemo(
-      () =>
-        requests.find(
-          (item) =>
-            item.id ===
-            selectedId,
-        ) ?? null,
-      [requests, selectedId],
-    );
-
- useEffect(() => {
-  const timeoutId = window.setTimeout(() => {
-    if (!selected) {
-      setDraftStatus("new");
-      setOfferedPriceText("");
-      setAdminNote("");
-      return;
-    }
-
-    setDraftStatus(selected.status);
-
-    setOfferedPriceText(
-      formatAdminPriceInput(
-        selected.offeredPrice,
-      ),
-    );
-
-    setAdminNote(
-      selected.adminNote ?? "",
-    );
-  }, 0);
-
-  return () => {
-    window.clearTimeout(timeoutId);
-  };
-}, [selected]);
-
-  const statistics =
-    useMemo(() => {
-      const total =
-        requests.length;
-
-      const newCount =
-        requests.filter(
-          (item) =>
-            item.status === "new",
-        ).length;
-
-      const reviewingCount =
-        requests.filter(
-          (item) =>
-            item.status ===
-            "reviewing",
-        ).length;
-
-      const offeredCount =
-        requests.filter(
-          (item) =>
-            item.status ===
-            "offered",
-        ).length;
-
-      const offeredTotal =
-        requests.reduce(
-          (totalValue, item) =>
-            totalValue +
-            (item.offeredPrice ??
-              0),
-          0,
-        );
-
-      return {
-        total,
-        newCount,
-        reviewingCount,
-        offeredCount,
-        offeredTotal,
-      };
-    }, [requests]);
-
-  const visibleRequests =
-    useMemo(() => {
-      const query =
-        normalizeText(
-          searchText,
-        );
-
-      return requests.filter(
-        (item) => {
-          const filterMatches =
-            filter === "all" ||
-            item.status ===
-              filter;
-
-          if (!filterMatches) {
-            return false;
-          }
-
-          if (!query) {
-            return true;
-          }
-
-          const searchableText =
-            normalizeText(
-              [
-                item.fullName,
-                item.phone,
-                item.email ?? "",
-                item.answers.need,
-                item.answers
-                  .additionalNotes ??
-                  "",
-                ...item.selectedProducts.map(
-                  (product) =>
-                    product.title,
-                ),
-              ].join(" "),
-            );
-
-          return searchableText.includes(
-            query,
-          );
-        },
-      );
-    }, [
-      filter,
-      requests,
-      searchText,
-    ]);
-
-  async function runAction(
-    action: () => Promise<string>,
-  ): Promise<void> {
-    setRunningAction(true);
-    setActionError(null);
-    setActionSuccess(null);
-
-    try {
-      const successText =
-        await action();
-
-      setActionSuccess(
-        successText,
-      );
-    } catch (
-      reason: unknown
-    ) {
-      setActionError(
-        reason instanceof Error
-          ? reason.message
-          : "İşlem tamamlanamadı.",
-      );
-    } finally {
-      setRunningAction(false);
-    }
-  }
-
-  async function handleSave():
-    Promise<void> {
-    if (!selected) {
-      return;
-    }
-
-    await runAction(
-      async () => {
-        const offeredPrice =
-          parseAdminPrice(
-            offeredPriceText,
-          );
-
-        if (
-          offeredPrice !== null &&
-          (!Number.isFinite(
-            offeredPrice,
-          ) ||
-            offeredPrice < 0)
-        ) {
-          throw new Error(
-            "Geçerli bir teklif fiyatı girin.",
-          );
+      <DataTable<QuoteRequest>
+        caption="Hızlı teklif talepleri"
+        rows={paged.items}
+        getRowId={(row) => row.id}
+        onRowClick={(row) => setOpenId(row.id)}
+        selectedId={open?.id}
+        loading={loading}
+        toolbar={
+          <>
+            <SearchInput value={search} onChange={setSearch} placeholder="Müşteri, telefon, ürün, kampanya ara" />
+            <FilterChips<QuoteFilter>
+              ariaLabel="Durum filtresi"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "all", label: "Tümü", count: counts.all },
+                { value: "new", label: "Yeni", count: counts.new, highlight: true },
+                { value: "reviewing", label: "İnceleniyor", count: counts.reviewing },
+                { value: "offered", label: "Teklif verildi", count: counts.offered },
+                { value: "closed", label: "Kapatıldı", count: counts.closed },
+              ]}
+            />
+          </>
         }
-
-        await updateQuickQuoteRequestByAdmin(
-          selected.id,
+        columns={[
           {
-            status:
-              draftStatus,
-            adminNote,
-            offeredPrice,
+            key: "customer",
+            header: "Müşteri",
+            primary: true,
+            sortValue: (row) => row.fullName,
+            cell: (row) => <LeadCell name={row.fullName} sub={row.phone} isNew={row.status === "new"} />,
           },
-        );
+          {
+            key: "need",
+            header: "Talep",
+            cell: (row) => (
+              <span className={ls.leadText}>
+                <span className={ls.clamp}>{headline(row)}</span>
+                <small>
+                  {row.selectedProducts.length > 0 ? `${row.selectedProducts.length} ürün` : "Ürün seçilmedi"}
+                  {row.answers.urgency ? ` · ${URGENCY_LABELS[row.answers.urgency] || row.answers.urgency}` : ""}
+                </small>
+              </span>
+            ),
+          },
+          {
+            key: "amount",
+            header: "Tutar",
+            align: "right",
+            sortValue: (row) => row.offeredPrice ?? productsTotal(row),
+            cell: (row) =>
+              row.offeredPrice ? (
+                <span className={ls.money}>{formatCurrency(row.offeredPrice)}</span>
+              ) : row.selectedProducts.length ? (
+                <span className={ls.money}>{formatCurrency(productsTotal(row))}</span>
+              ) : (
+                "—"
+              ),
+          },
+          {
+            key: "source",
+            header: "Kaynak",
+            hideOnMobile: true,
+            sortValue: (row) => summarizeSource(row.tracking).label,
+            cell: (row) => <SourceTag tracking={row.tracking} />,
+          },
+          {
+            key: "status",
+            header: "Durum",
+            sortValue: (row) => FLOW.indexOf(row.status),
+            cell: (row) => <RequestStatusBadge kind="quote" status={row.status} />,
+          },
+          {
+            key: "date",
+            header: "Geliş",
+            sortValue: (row) => row.createdAt,
+            cell: (row) => <TimeCell iso={row.createdAt} nowMs={nowMs} />,
+          },
+        ]}
+        empty={
+          items.length === 0 ? (
+            <EmptyState icon="sparkles" title="Henüz teklif talebi yok" description="Sitedeki hızlı teklif formundan gelen talepler burada listelenir." />
+          ) : (
+            <EmptyState icon="search" title="Eşleşen talep yok" description="Aramayı ya da durum filtresini değiştir." size="compact" />
+          )
+        }
+        footer={<LoadMore {...paged} />}
+      />
 
-        await loadRequests(
-          selected.id,
-        );
+      {open && (
+        <QuoteDetail
+          key={`${open.id}|${open.updatedAt}`}
+          request={open}
+          nowMs={nowMs}
+          onClose={() => setOpenId(null)}
+          onSaved={() => void reload(true)}
+          onDeleted={() => {
+            list.removeLocal(open.id);
+            setOpenId(null);
+          }}
+        />
+      )}
+    </LeadPage>
+  );
+}
 
-        return draftStatus ===
-          "offered"
-          ? "Teklif kaydedildi ve kayıt teklif verildi olarak işaretlendi."
-          : "Teklif talebi güncellendi.";
-      },
-    );
-  }
+function QuoteDetail({
+  request,
+  nowMs,
+  onClose,
+  onSaved,
+  onDeleted,
+}: {
+  request: QuoteRequest;
+  nowMs: number;
+  onClose: () => void;
+  onSaved: () => void;
+  onDeleted: () => void;
+}) {
+  const canDelete = useCanDeleteRecords();
+  const { toast, refreshBadges } = useLeadFeedback();
+  const { confirm, dialog } = useConfirm();
+  const [status, setStatus] = useState<QuoteRequestStatus>(request.status);
+  const [priceText, setPriceText] = useState(formatAdminPriceInput(request.offeredPrice));
+  const [note, setNote] = useState(request.adminNote ?? "");
+  const [busy, setBusy] = useState(false);
 
-  async function handleDelete():
-    Promise<void> {
-    if (
-      !selected ||
-      !window.confirm(
-        "Bu hızlı teklif talebini kalıcı olarak silmek istiyor musunuz?",
-      )
-    ) {
+  const total = productsTotal(request);
+  const parsedPrice = parseAdminPrice(priceText);
+  const priceValid = parsedPrice === null || (Number.isFinite(parsedPrice) && parsedPrice >= 0);
+  const dirty =
+    status !== request.status ||
+    note !== (request.adminNote ?? "") ||
+    priceText !== formatAdminPriceInput(request.offeredPrice);
+  const estimate = estimateText(request);
+
+  async function persist(nextStatus: QuoteRequestStatus, successText: string) {
+    if (!priceValid) {
+      toast.error("Geçerli bir teklif fiyatı gir.");
       return;
     }
-
-    const deletingId =
-      selected.id;
-
-    await runAction(
-      async () => {
-        await deleteQuickQuoteRequest(
-          deletingId,
-        );
-
-        setSelectedId(null);
-
-        await loadRequests(
-          null,
-        );
-
-        return "Teklif talebi silindi.";
-      },
-    );
-  }
-
-  async function copyText(
-    value: string,
-    label: string,
-  ): Promise<void> {
+    setBusy(true);
     try {
-      await navigator.clipboard.writeText(
-        value,
-      );
-
-      setActionError(null);
-      setActionSuccess(
-        `${label} panoya kopyalandı.`,
-      );
-    } catch {
-      setActionError(
-        `${label} kopyalanamadı.`,
-      );
+      await updateQuickQuoteRequestByAdmin(request.id, {
+        status: nextStatus,
+        adminNote: note,
+        offeredPrice: parsedPrice,
+      });
+      toast.success(successText);
+      refreshBadges();
+      onSaved();
+    } catch (reason: unknown) {
+      toast.error("Kaydedilemedi", getErrorMessage(reason, "Teklif talebi güncellenemedi."));
+    } finally {
+      setBusy(false);
     }
   }
 
-  const selectedProductsTotal =
-    selected
-      ? getSelectedProductsTotal(
-          selected,
-        )
-      : 0;
+  async function giveOffer() {
+    if (parsedPrice === null || !priceValid || parsedPrice <= 0) {
+      toast.error("Önce teklif fiyatını yaz.");
+      return;
+    }
+    setStatus("offered");
+    await persist("offered", `Teklif verildi: ${formatCurrency(parsedPrice)}`);
+  }
+
+  async function remove() {
+    const ok = await confirm({
+      title: "Teklif talebi silinsin mi?",
+      description: `${request.fullName} adlı müşterinin talebi kalıcı olarak silinir. Bu işlem geri alınamaz.`,
+      confirmLabel: "Kalıcı olarak sil",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await deleteQuickQuoteRequest(request.id);
+      toast.success("Teklif talebi silindi");
+      refreshBadges();
+      onDeleted();
+    } catch (reason: unknown) {
+      toast.error("Silinemedi", getErrorMessage(reason, "Teklif talebi silinemedi."));
+      setBusy(false);
+    }
+  }
+
+  const presets = [
+    request.estimate?.min ? { label: "Tahmin alt", value: request.estimate.min } : null,
+    request.estimate?.max ? { label: "Tahmin üst", value: request.estimate.max } : null,
+    total ? { label: "Ürün toplamı", value: total } : null,
+  ].filter((item): item is { label: string; value: number } => Boolean(item));
 
   return (
     <>
-      <AdminPageHeading
-        eyebrow="HIZLI TEKLİFLER"
-        title="Teklif Operasyon Merkezi"
-        description="Müşteri taleplerini analiz edin, ürün seçimlerini inceleyin, fiyatlandırın ve teklif sürecini uçtan uca yönetin."
-      />
-
-      <section
-        style={{
-          display: "grid",
-          gridTemplateColumns:
-            "repeat(auto-fit, minmax(150px, 1fr))",
-          gap: 12,
-          marginBottom: 18,
-        }}
+      {dialog}
+      <Sheet
+        open
+        onClose={onClose}
+        size="lg"
+        title={request.fullName}
+        description={`Hızlı teklif · ${headline(request)}`}
+        headerExtra={<RequestStatusBadge kind="quote" status={request.status} size="md" />}
+        footer={
+          <SheetFooter
+            start={
+              canDelete ? (
+                <button type="button" className="admin-danger-button" onClick={() => void remove()} disabled={busy}>
+                  <Icon name="trash" size={16} /> Sil
+                </button>
+              ) : undefined
+            }
+          >
+            <button
+              type="button"
+              className="admin-secondary-button"
+              disabled={busy || !dirty}
+              onClick={() => {
+                setStatus(request.status);
+                setPriceText(formatAdminPriceInput(request.offeredPrice));
+                setNote(request.adminNote ?? "");
+              }}
+            >
+              Sıfırla
+            </button>
+            <button
+              type="button"
+              className="admin-primary-button"
+              disabled={busy || !dirty}
+              onClick={() =>
+                void persist(status, status === "offered" ? "Teklif kaydedildi" : "Teklif talebi güncellendi")
+              }
+            >
+              <Icon name="save" size={16} /> {busy ? "Kaydediliyor…" : "Kaydet"}
+            </button>
+          </SheetFooter>
+        }
       >
-        {[
-          {
-            label:
-              "Toplam Talep",
-            value:
-              statistics.total,
-            icon: "inbox",
-          },
-          {
-            label:
-              "Yeni Talepler",
-            value:
-              statistics.newCount,
-            icon: "sparkles",
-          },
-          {
-            label:
-              "İncelenen",
-            value:
-              statistics.reviewingCount,
-            icon: "search",
-          },
-          {
-            label:
-              "Teklif Verilen",
-            value:
-              statistics.offeredCount,
-            icon: "check",
-          },
-          {
-            label:
-              "Toplam Teklif",
-            value:
-              formatCurrency(
-                statistics.offeredTotal,
-              ),
-            icon: "badge-percent",
-          },
-        ].map((item) => (
-          <article
-            className="admin-panel"
-            key={item.label}
-            style={{
-              minWidth: 0,
-              padding: 18,
-              display: "grid",
-              gap: 13,
-            }}
-          >
-            <span
-              style={{
-                width: 42,
-                height: 42,
-                display: "grid",
-                placeItems:
-                  "center",
-                borderRadius: 13,
-                background:
-                  "#f4f2e9",
-              }}
-            >
-              <Icon
-                name={item.icon}
-                size={20}
-              />
-            </span>
-
-            <div
-              style={{
-                display: "grid",
-                gap: 4,
-              }}
-            >
-              <strong
-                style={{
-                  fontSize:
-                    "1.25rem",
-                  overflow:
-                    "hidden",
-                  textOverflow:
-                    "ellipsis",
-                }}
-              >
-                {item.value}
-              </strong>
-
-              <span
-                style={{
-                  color:
-                    "var(--admin-muted)",
-                  fontSize:
-                    ".65rem",
-                  fontWeight: 700,
-                }}
-              >
-                {item.label}
-              </span>
+        <div className={ls.detail}>
+          <div className={ls.hero}>
+            <ContactBar
+              phone={request.phone}
+              email={request.email}
+              emailSubject="Uğur Bey Spot hızlı teklif talebiniz"
+              whatsappText={quoteWhatsappText(request, parsedPrice && priceValid ? parsedPrice : null)}
+            />
+            <div className={ls.kpis}>
+              <div className={ls.kpi}>
+                <span>Bütçe</span>
+                <strong>{BUDGET_LABELS[request.answers.budgetRange] || request.answers.budgetRange || "—"}</strong>
+              </div>
+              <div className={ls.kpi}>
+                <span>Zamanlama</span>
+                <strong>{URGENCY_LABELS[request.answers.urgency] || request.answers.urgency || "—"}</strong>
+              </div>
+              <div className={`${ls.kpi} ${ls.kpiGold}`}>
+                <span>{request.offeredPrice ? "Verilen teklif" : "Ürün toplamı"}</span>
+                <strong>{formatCurrency(request.offeredPrice ?? total)}</strong>
+              </div>
             </div>
-          </article>
-        ))}
-      </section>
-
-      <div className="admin-message-layout">
-        <section className="admin-panel admin-message-list">
-          <div
-            style={{
-              padding: 16,
-              borderBottom:
-                "1px solid var(--admin-border)",
-            }}
-          >
-            <label
-              style={{
-                position:
-                  "relative",
-                display: "block",
-              }}
-            >
-              <span
-                style={{
-                  position:
-                    "absolute",
-                  left: 14,
-                  top: "50%",
-                  transform:
-                    "translateY(-50%)",
-                  color:
-                    "var(--admin-muted)",
-                  pointerEvents:
-                    "none",
-                }}
-              >
-                <Icon
-                  name="search"
-                  size={17}
-                />
-              </span>
-
-              <input
-                value={searchText}
-                onChange={(
-                  event,
-                ) =>
-                  setSearchText(
-                    event.target
-                      .value,
-                  )
-                }
-                placeholder="Müşteri, telefon, ürün veya ihtiyaç ara..."
-                style={{
-                  width: "100%",
-                  minHeight: 46,
-                  padding:
-                    "0 14px 0 42px",
-                  border:
-                    "1px solid var(--admin-border)",
-                  borderRadius: 13,
-                  outline: 0,
-                  background:
-                    "#fff",
-                }}
-              />
-            </label>
           </div>
 
-          <div className="admin-message-filters">
-            {[
-              [
-                "all",
-                "Tümü",
-              ],
-              [
-                "new",
-                "Yeni",
-              ],
-              [
-                "reviewing",
-                "İnceleniyor",
-              ],
-              [
-                "offered",
-                "Teklifli",
-              ],
-              [
-                "closed",
-                "Kapalı",
-              ],
-            ].map(
-              ([
-                value,
-                label,
-              ]) => (
-                <button
-                  type="button"
-                  key={value}
-                  className={
-                    filter === value
-                      ? "is-active"
-                      : ""
-                  }
-                  onClick={() =>
-                    setFilter(
-                      value as QuoteFilter,
-                    )
-                  }
-                >
-                  {label}
-                </button>
-              ),
-            )}
-          </div>
+          <Section title="Durum" icon="layers">
+            <StatusPipeline kind="quote" flow={FLOW} side={SIDE} value={status} saved={request.status} onChange={setStatus} disabled={busy} />
+          </Section>
 
-          <div className="admin-message-list__items">
-            {loading && (
-              <div className="admin-empty">
-                Teklif talepleri
-                yükleniyor...
-              </div>
-            )}
-
-            {!loading &&
-              visibleRequests.length ===
-                0 && (
-                <div className="admin-empty">
-                  Arama veya filtre
-                  kriterlerine uygun
-                  teklif bulunamadı.
-                </div>
-              )}
-
-            {visibleRequests.map(
-              (request) => (
-                <button
-                  type="button"
-                  key={request.id}
-                  className={
-                    selected?.id ===
-                    request.id
-                      ? "is-active"
-                      : ""
-                  }
-                  onClick={() =>
-                    setSelectedId(
-                      request.id,
-                    )
-                  }
-                  disabled={
-                    runningAction
-                  }
-                >
-                  <div>
-                    <span
-                      style={{
-                        display:
-                          "flex",
-                        alignItems:
-                          "center",
-                        gap: 9,
-                        minWidth: 0,
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 34,
-                          height: 34,
-                          flex: "0 0 auto",
-                          display:
-                            "grid",
-                          placeItems:
-                            "center",
-                          borderRadius:
-                            11,
-                          background:
-                            "#f1efe7",
-                          fontSize:
-                            ".62rem",
-                          fontWeight:
-                            850,
-                        }}
-                      >
-                        {getInitials(
-                          request.fullName,
-                        )}
-                      </span>
-
-                      <strong
-                        style={{
-                          overflow:
-                            "hidden",
-                          textOverflow:
-                            "ellipsis",
-                          whiteSpace:
-                            "nowrap",
-                        }}
-                      >
-                        {
-                          request.fullName
-                        }
-                      </strong>
-                    </span>
-
-                    <span
-                      className={`admin-status admin-status--${
-                        request.status ===
-                        "offered"
-                          ? "replied"
-                          : request.status ===
-                              "closed"
-                            ? "passive"
-                            : request.status ===
-                                "reviewing"
-                              ? "pending"
-                              : request.status
-                      }`}
-                    >
-                      {
-                        STATUS_LABELS[
-                          request
-                            .status
-                        ]
-                      }
-                    </span>
-                  </div>
-
-                  <p>
-                    {request.answers
-                      .need ||
-                      request
-                        .selectedProducts[0]
-                        ?.title ||
-                      "Genel teklif talebi"}
-                  </p>
-
-                  <small>
-                    {request
-                      .selectedProducts
-                      .length > 0
-                      ? `${request.selectedProducts.length} ürün • `
-                      : ""}
-                    {formatDate(
-                      request.createdAt,
-                    )}
-                  </small>
-                </button>
-              ),
-            )}
-          </div>
-        </section>
-
-        <section className="admin-panel admin-message-detail">
-          {selected ? (
-            <>
-              <div className="admin-message-detail__heading">
-                <div>
-                  <span>
-                    TEKLİF TALEBİ
-                  </span>
-
-                  <h2>
-                    {
-                      selected.fullName
-                    }
-                  </h2>
-
-                  <small
-                    style={{
-                      display:
-                        "block",
-                      marginTop: 7,
-                      color:
-                        "var(--admin-muted)",
-                    }}
-                  >
-                    Talep No:{" "}
-                    {selected.id}
-                  </small>
-                </div>
-
-                <div
-                  style={{
-                    display: "flex",
-                    gap: 8,
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="admin-secondary-button"
-                    onClick={() =>
-                      void loadRequests(
-                        selected.id,
-                      )
-                    }
-                    disabled={
-                      runningAction
-                    }
-                    title="Yenile"
-                  >
-                    <Icon
-                      name="search"
-                      size={17}
-                    />
-                    Yenile
-                  </button>
-
-                  {canDelete && (
-                    <button
-                      type="button"
-                      className="admin-icon-danger"
-                      onClick={() =>
-                        void handleDelete()
-                      }
-                      disabled={
-                        runningAction
-                      }
-                      aria-label="Teklifi sil"
-                    >
-                      <Icon
-                        name="trash"
-                        size={18}
-                      />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {actionError && (
-                <div className="admin-form-error">
-                  {actionError}
-                </div>
-              )}
-
-              {actionSuccess && (
-                <div className="admin-form-success">
-                  {actionSuccess}
-                </div>
-              )}
-
-              <div className="admin-message-contact">
-                <div>
-                  <span>
-                    Müşteri
-                  </span>
-                  <strong>
-                    {
-                      selected.fullName
-                    }
-                  </strong>
-                </div>
-
-                <div>
-                  <span>
-                    Telefon
-                  </span>
-                  <strong>
-                    {selected.phone}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>
-                    E-posta
-                  </span>
-                  <strong>
-                    {selected.email ||
-                      "—"}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>
-                    Talep Tarihi
-                  </span>
-                  <strong>
-                    {formatDate(
-                      selected.createdAt,
-                    )}
-                  </strong>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 9,
-                  marginTop: 12,
-                }}
-              >
-                <a
-                  className="admin-secondary-button"
-                  href={`tel:${selected.phone}`}
-                  style={{
-                    textDecoration:
-                      "none",
-                  }}
-                >
-                  <Icon
-                    name="phone"
-                    size={17}
-                  />
-                  Ara
-                </a>
-
-                {buildAdminWhatsappHref(
-                  selected.phone,
-                ) && (
-                  <a
-                    className="admin-secondary-button"
-                    href={buildAdminWhatsappHref(
-                      selected.phone,
-                    )}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{
-                      textDecoration:
-                        "none",
-                    }}
-                  >
-                    <Icon
-                      name="message-circle"
-                      size={17}
-                    />
-                    WhatsApp
-                  </a>
-                )}
-
-                {selected.email && (
-                  <a
-                    className="admin-secondary-button"
-                    href={`mailto:${selected.email}?subject=Uğurbey Spot hızlı teklif talebiniz`}
-                    style={{
-                      textDecoration:
-                        "none",
-                    }}
-                  >
-                    <Icon
-                      name="mail"
-                      size={17}
-                    />
-                    E-posta
-                  </a>
-                )}
-
-                <button
-                  type="button"
-                  className="admin-secondary-button"
-                  onClick={() =>
-                    void copyText(
-                      selected.phone,
-                      "Telefon",
-                    )
-                  }
-                >
-                  Kopyala
-                </button>
-              </div>
-
-              <section
-                style={{
-                  display: "grid",
-                  gridTemplateColumns:
-                    "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: 10,
-                  marginTop: 20,
-                }}
-              >
-                <article
-                  style={{
-                    padding: 16,
-                    borderRadius: 14,
-                    background:
-                      "var(--admin-bg)",
-                  }}
-                >
-                  <span
-                    style={{
-                      display:
-                        "block",
-                      marginBottom: 5,
-                      color:
-                        "var(--admin-muted)",
-                      fontSize:
-                        ".59rem",
-                    }}
-                  >
-                    BÜTÇE
-                  </span>
-
-                  <strong>
-                    {BUDGET_LABELS[
-                      selected
-                        .answers
-                        .budgetRange
-                    ] ||
-                      selected
-                        .answers
-                        .budgetRange ||
-                      "Belirtilmedi"}
-                  </strong>
-                </article>
-
-                <article
-                  style={{
-                    padding: 16,
-                    borderRadius: 14,
-                    background:
-                      "var(--admin-bg)",
-                  }}
-                >
-                  <span
-                    style={{
-                      display:
-                        "block",
-                      marginBottom: 5,
-                      color:
-                        "var(--admin-muted)",
-                      fontSize:
-                        ".59rem",
-                    }}
-                  >
-                    ZAMANLAMA
-                  </span>
-
-                  <strong>
-                    {URGENCY_LABELS[
-                      selected
-                        .answers
-                        .urgency
-                    ] ||
-                      selected
-                        .answers
-                        .urgency ||
-                      "Belirtilmedi"}
-                  </strong>
-                </article>
-
-                <article
-                  style={{
-                    padding: 16,
-                    borderRadius: 14,
-                    background:
-                      "var(--admin-bg)",
-                  }}
-                >
-                  <span
-                    style={{
-                      display:
-                        "block",
-                      marginBottom: 5,
-                      color:
-                        "var(--admin-muted)",
-                      fontSize:
-                        ".59rem",
-                    }}
-                  >
-                    ÜRÜN TOPLAMI
-                  </span>
-
-                  <strong>
-                    {formatCurrency(
-                      selectedProductsTotal,
-                    )}
-                  </strong>
-                </article>
-              </section>
-
-              <section
-                style={{
-                  marginTop: 20,
-                  padding: 20,
-                  border:
-                    "1px solid var(--admin-border)",
-                  borderRadius: 16,
-                  background: "#fff",
-                }}
-              >
-                <span
-                  style={{
-                    color:
-                      "var(--admin-muted)",
-                    fontSize:
-                      ".59rem",
-                    fontWeight: 800,
-                    letterSpacing:
-                      ".14em",
-                  }}
-                >
-                  MÜŞTERİ İHTİYACI
-                </span>
-
-                <p
-                  style={{
-                    margin:
-                      "10px 0 0",
-                    lineHeight: 1.7,
-                    whiteSpace:
-                      "pre-wrap",
-                  }}
-                >
-                  {selected.answers
-                    .need ||
-                    "Müşteri açıklama girmedi."}
-                </p>
-              </section>
-
-              {selected.answers
-                .additionalNotes && (
-                <section
-                  style={{
-                    marginTop: 12,
-                    padding: 20,
-                    borderRadius:
-                      16,
-                    background:
-                      "#fffbea",
-                  }}
-                >
-                  <span
-                    style={{
-                      color:
-                        "var(--admin-muted)",
-                      fontSize:
-                        ".59rem",
-                      fontWeight:
-                        800,
-                      letterSpacing:
-                        ".14em",
-                    }}
-                  >
-                    EK NOTLAR
-                  </span>
-
-                  <p
-                    style={{
-                      margin:
-                        "10px 0 0",
-                      lineHeight:
-                        1.7,
-                      whiteSpace:
-                        "pre-wrap",
-                    }}
-                  >
-                    {
-                      selected
-                        .answers
-                        .additionalNotes
-                    }
-                  </p>
-                </section>
-              )}
-
-              <section
-                style={{
-                  marginTop: 20,
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems:
-                      "center",
-                    justifyContent:
-                      "space-between",
-                    gap: 16,
-                    marginBottom: 11,
-                  }}
-                >
-                  <div>
-                    <span
-                      style={{
-                        color:
-                          "var(--admin-muted)",
-                        fontSize:
-                          ".59rem",
-                        fontWeight:
-                          800,
-                        letterSpacing:
-                          ".14em",
-                      }}
-                    >
-                      SEÇİLEN ÜRÜNLER
-                    </span>
-
-                    <h3
-                      style={{
-                        margin:
-                          "5px 0 0",
-                      }}
-                    >
-                      {
-                        selected
-                          .selectedProducts
-                          .length
-                      }{" "}
-                      ürün
-                    </h3>
-                  </div>
-
-                  <strong>
-                    {formatCurrency(
-                      selectedProductsTotal,
-                    )}
-                  </strong>
-                </div>
-
-                {selected
-                  .selectedProducts
-                  .length === 0 ? (
-                  <div className="admin-empty">
-                    Müşteri belirli
-                    bir ürün
-                    seçmedi.
-                  </div>
-                ) : (
-                  <div
-                    style={{
-                      display:
-                        "grid",
-                      gridTemplateColumns:
-                        "repeat(2, minmax(0, 1fr))",
-                      gap: 10,
-                    }}
-                  >
-                    {selected.selectedProducts.map(
-                      (
-                        product,
-                      ) => (
-                        <article
-                          key={
-                            product.productId
-                          }
-                          style={{
-                            display:
-                              "flex",
-                            alignItems:
-                              "center",
-                            justifyContent:
-                              "space-between",
-                            gap: 14,
-                            padding:
-                              15,
-                            border:
-                              "1px solid var(--admin-border)",
-                            borderRadius:
-                              14,
-                          }}
-                        >
-                          <div
-                            style={{
-                              minWidth:
-                                0,
-                            }}
-                          >
-                            <strong
-                              style={{
-                                display:
-                                  "block",
-                                overflow:
-                                  "hidden",
-                                textOverflow:
-                                  "ellipsis",
-                                whiteSpace:
-                                  "nowrap",
-                              }}
-                            >
-                              {
-                                product.title
-                              }
-                            </strong>
-
-                            <small
-                              style={{
-                                color:
-                                  "var(--admin-muted)",
-                              }}
-                            >
-                              {
-                                product.slug
-                              }
-                            </small>
-                          </div>
-
-                          <strong
-                            style={{
-                              flex:
-                                "0 0 auto",
-                            }}
-                          >
-                            {formatCurrency(
-                              product.price,
-                            )}
-                          </strong>
-                        </article>
-                      ),
-                    )}
-                  </div>
-                )}
-              </section>
-
-              <section
-                style={{
-                  marginTop: 22,
-                  padding: 20,
-                  borderRadius: 18,
-                  background:
-                    "var(--admin-bg)",
-                }}
-              >
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns:
-                      "minmax(180px, .6fr) minmax(180px, .7fr)",
-                    gap: 14,
-                  }}
-                >
-                  <label className="admin-field">
-                    <span>
-                      Süreç Durumu
-                    </span>
-
-                    <select
-                      value={
-                        draftStatus
-                      }
-                      onChange={(
-                        event,
-                      ) =>
-                        setDraftStatus(
-                          event
-                            .target
-                            .value as QuoteRequestStatus,
-                        )
-                      }
-                      disabled={
-                        runningAction
-                      }
-                    >
-                      {STATUS_OPTIONS.map(
-                        (option) => (
-                          <option
-                            key={
-                              option.value
-                            }
-                            value={
-                              option.value
-                            }
-                          >
-                            {
-                              option.label
-                            }
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </label>
-
-                  <label className="admin-field">
-                    <span>
-                      Kesin Teklif
-                      Fiyatı
-                    </span>
-
-                    <input
-                      inputMode="decimal"
-                      value={
-                        offeredPriceText
-                      }
-                      onChange={(
-                        event,
-                      ) =>
-                        setOfferedPriceText(
-                          event
-                            .target
-                            .value,
-                        )
-                      }
-                      placeholder="Örn. 27.500"
-                      disabled={
-                        runningAction
-                      }
-                    />
-                  </label>
-                </div>
-
-                <label
-                  className="admin-field"
-                  style={{
-                    marginTop: 14,
-                  }}
-                >
-                  <span>
-                    Admin Notu
-                  </span>
-
-                  <textarea
-                    rows={5}
-                    value={adminNote}
-                    onChange={(
-                      event,
-                    ) =>
-                      setAdminNote(
-                        event.target
-                          .value,
-                      )
-                    }
-                    placeholder="Stok durumu, alternatif ürünler, teslimat bilgisi ve müşteriyle yapılan görüşme notları..."
-                    disabled={
-                      runningAction
-                    }
+          <Section title="Teklif ver" icon="tag" meta={estimate ? `Site tahmini: ${estimate}` : undefined}>
+            <div className={ls.offer}>
+              <div className={ls.offerRow}>
+                <label className={`admin-field ${ls.offerInput}`}>
+                  <span>Kesin teklif fiyatı (TL)</span>
+                  <input
+                    inputMode="decimal"
+                    value={priceText}
+                    onChange={(event) => setPriceText(event.target.value)}
+                    placeholder="Örn. 27.500"
+                    aria-invalid={!priceValid}
+                    disabled={busy}
                   />
                 </label>
-
-                {draftStatus ===
-                  "offered" &&
-                  offeredPriceText && (
-                    <div
-                      style={{
-                        display:
-                          "flex",
-                        alignItems:
-                          "center",
-                        justifyContent:
-                          "space-between",
-                        gap: 16,
-                        marginTop:
-                          14,
-                        padding:
-                          "14px 16px",
-                        borderRadius:
-                          13,
-                        color:
-                          "#176e46",
-                        background:
-                          "#eaf7f0",
-                      }}
-                    >
-                      <span>
-                        Müşteriye
-                        sunulacak fiyat
-                      </span>
-
-                      <strong>
-                        {formatCurrency(
-                          parseAdminPrice(
-                            offeredPriceText,
-                          ) || 0,
-                        )}
-                      </strong>
-                    </div>
-                  )}
-              </section>
-
-              <div className="admin-message-actions">
-                <button
-                  type="button"
-                  className="admin-secondary-button"
-                  onClick={() => {
-                    setDraftStatus(
-                      selected.status,
-                    );
-
-                    setOfferedPriceText(
-                      formatAdminPriceInput(
-                        selected.offeredPrice,
-                      ),
-                    );
-
-                    setAdminNote(
-                      selected.adminNote ??
-                        "",
-                    );
-                  }}
-                  disabled={
-                    runningAction
-                  }
-                >
-                  Değişiklikleri Sıfırla
-                </button>
-
-                <button
-                  type="button"
-                  className="admin-primary-button"
-                  onClick={() =>
-                    void handleSave()
-                  }
-                  disabled={
-                    runningAction
-                  }
-                >
-                  <Icon
-                    name="save"
-                    size={17}
-                  />
-
-                  {runningAction
-                    ? "Kaydediliyor..."
-                    : "Teklifi Kaydet"}
-                </button>
               </div>
-            </>
-          ) : (
-            <div className="admin-empty">
-              Görüntülemek için bir
-              hızlı teklif talebi
-              seçin.
+              {presets.length > 0 && (
+                <div className={ls.presets} aria-label="Hazır tutarlar">
+                  {presets.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      className={ls.preset}
+                      onClick={() => setPriceText(formatAdminPriceInput(preset.value))}
+                    >
+                      {preset.label}: {formatCurrency(preset.value)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!priceValid && <p className="admin-form-error">Fiyatı sayı olarak yaz (örn. 27.500).</p>}
+              <button
+                type="button"
+                className="admin-primary-button admin-primary-button--gold"
+                onClick={() => void giveOffer()}
+                disabled={busy}
+              >
+                <Icon name="check" size={16} /> Teklif ver ve kaydet
+              </button>
             </div>
-          )}
-        </section>
-      </div>
+          </Section>
+
+          <Section title="Müşteri ihtiyacı" icon="file-text">
+            <Quote>{request.answers.need || "Müşteri açıklama girmedi."}</Quote>
+            {request.answers.additionalNotes && (
+              <>
+                <p className={ls.muted}>Ek not</p>
+                <Quote>{request.answers.additionalNotes}</Quote>
+              </>
+            )}
+            <Facts
+              items={[
+                { label: "Alım şekli", value: PURCHASE_LABELS[request.answers.purchaseType ?? ""] || "—" },
+                { label: "Ürün durumu", value: CONDITION_LABELS[request.answers.condition ?? ""] || "—" },
+                { label: "Teslimat", value: DELIVERY_LABELS[request.answers.delivery ?? ""] || "—" },
+                { label: "Site tahmini", value: estimate || "—" },
+              ]}
+            />
+          </Section>
+
+          <Section
+            title="Seçilen ürünler"
+            icon="package"
+            meta={request.selectedProducts.length ? `${request.selectedProducts.length} ürün · ${formatCurrency(total)}` : undefined}
+          >
+            {request.selectedProducts.length === 0 ? (
+              <p className={ls.muted}>Müşteri belirli bir ürün seçmedi.</p>
+            ) : (
+              <ul className={ls.itemList}>
+                {request.selectedProducts.map((product) => (
+                  <li key={product.productId} className={ls.itemRow}>
+                    <a className={ls.itemLink} href={`/urunler/${product.slug}`} target="_blank" rel="noreferrer">
+                      <strong>{product.title}</strong>
+                      <small>/urunler/{product.slug}</small>
+                    </a>
+                    <b className={ls.money}>{formatCurrency(product.price)}</b>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section title="Admin notu" icon="edit">
+            <label className="admin-field">
+              <span className="a-sr-only">Admin notu</span>
+              <textarea
+                rows={4}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="Stok durumu, alternatif ürünler, teslimat ve görüşme notları…"
+                disabled={busy}
+              />
+            </label>
+          </Section>
+
+          <Section title="Müşteri" icon="users">
+            <Facts
+              items={[
+                { label: "Ad soyad", value: request.fullName },
+                { label: "Telefon", value: request.phone || "—" },
+                { label: "E-posta", value: request.email || "—" },
+                { label: "Talep no", value: <code>{request.id}</code> },
+              ]}
+            />
+          </Section>
+
+          <Section title="Kaynak" icon="megaphone">
+            <AttributionPanel tracking={request.tracking} sourcePage={request.sourcePage} />
+          </Section>
+
+          <Section title="Zaman çizelgesi" icon="clock" meta="Ayrıntılı durum geçmişi tutulmuyor">
+            <Timeline
+              nowMs={nowMs}
+              events={[
+                { label: "Talep geldi", at: request.createdAt, tone: "gold" },
+                request.offeredAt
+                  ? {
+                      label: "Teklif verildi",
+                      at: request.offeredAt,
+                      tone: "success",
+                      detail: request.offeredPrice ? formatCurrency(request.offeredPrice) : undefined,
+                    }
+                  : { label: "" },
+                request.updatedAt && request.updatedAt !== request.createdAt && request.updatedAt !== request.offeredAt
+                  ? { label: "Son güncelleme", at: request.updatedAt, tone: "info" }
+                  : { label: "" },
+              ]}
+            />
+          </Section>
+        </div>
+      </Sheet>
     </>
   );
 }

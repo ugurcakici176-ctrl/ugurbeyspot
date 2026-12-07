@@ -67,6 +67,7 @@ function PaletteDialog({ onClose, onLogout }: { onClose: () => void; onLogout: (
     const actions: Command[] = [
       { id: "new-product", group: "Hızlı işlemler", label: "Yeni ürün ekle", icon: "plus", keywords: "ürün ekle oluştur", run: go(ROUTES.adminNewProduct) },
       { id: "open-site", group: "Hızlı işlemler", label: "Siteyi yeni sekmede aç", icon: "external-link", keywords: "site önizle", run: openTab("/") },
+      { id: "tv", group: "Hızlı işlemler", label: "Canlı ekranı aç (TV)", icon: "tv", keywords: "canlı ekran tv pano tam ekran", run: go("/admin/canli") },
       { id: "qr", group: "Hızlı işlemler", label: "QR afişini aç", icon: "star", keywords: "qr afiş yorum", run: openTab("/qr/afis") },
       { id: "logout", group: "Hızlı işlemler", label: "Güvenli çıkış", icon: "log-out", keywords: "çıkış logout", run: () => { onClose(); onLogout(); } },
     ];

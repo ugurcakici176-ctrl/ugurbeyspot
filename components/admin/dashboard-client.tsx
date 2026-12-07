@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import TrafficChart from "@/components/admin/dashboard/traffic-chart";
+import TvMode from "@/components/admin/tv/tv-mode";
 import {
   EmptyState,
   RequestStatusBadge,
@@ -103,6 +104,7 @@ interface InboxItem {
 export default function DashboardClient() {
   const { session } = useAdminSession();
   const [data, setData] = useState<DashboardData>(EMPTY_DATA);
+  const [tvOpen, setTvOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -332,6 +334,7 @@ export default function DashboardClient() {
 
   return (
     <div className="adash">
+      {tvOpen && <TvMode onClose={() => setTvOpen(false)} />}
       {/* Karşılama */}
       <section className="adash-hero">
         <div>
@@ -352,6 +355,9 @@ export default function DashboardClient() {
           </p>
         </div>
         <div className="adash-hero__actions">
+          <button type="button" className="admin-secondary-button" onClick={() => setTvOpen(true)}>
+            <Icon name="tv" size={15} /> Canlı ekran
+          </button>
           <Link href={ROUTES.adminNewProduct} className="admin-primary-button">
             <Icon name="plus" size={16} /> Yeni ürün
           </Link>
