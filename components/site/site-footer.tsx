@@ -445,6 +445,14 @@ export default function SiteFooter({
               {settings.footer
                 .bottomNote ||
                 "Tüm hakları saklıdır."}
+              {" · "}
+              <a
+                href="https://yankaremedya.com.tr/web-tasarim"
+                target="_blank"
+                rel="noopener"
+              >
+                Web tasarım: Yankare Medya
+              </a>
             </span>
           </div>
 
