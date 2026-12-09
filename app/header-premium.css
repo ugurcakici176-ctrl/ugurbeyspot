@@ -466,8 +466,9 @@
 }
 
 /* Mobil menü açıkken yüzen arama ve sohbet butonları menünün üstüne binmesin. */
-body:has(.mobile-menu.is-open) .contact-action-bubble,
-body:has(.mobile-menu.is-open) .support-chat-widget {
+body:has(#mobile-site-menu[data-open="true"]) .contact-action-bubble,
+body:has(#mobile-site-menu[data-open="true"]) .support-chat-widget,
+body:has(#mobile-site-menu[data-open="true"]) .mobile-action-bar {
   opacity: 0;
   pointer-events: none;
   transition: opacity .2s ease;

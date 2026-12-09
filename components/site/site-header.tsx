@@ -16,6 +16,7 @@ import {
   useRouter,
 } from "next/navigation";
 
+import MobileMenu from "@/components/site/mobile-menu";
 import QuickQuoteModal from "@/components/site/quick-quote-modal";
 import SiteSearch from "@/components/site/site-search";
 import Icon from "@/components/ui/icon";
@@ -891,105 +892,25 @@ export default function SiteHeader({
         </div>
       </header>
 
-      <div
-        id="mobile-site-menu"
-        className={`mobile-menu ${
-          mobileOpen
-            ? "is-open"
-            : ""
-        }`}
-        aria-hidden={!mobileOpen}
-      >
-        <div className="site-container mobile-menu__inner">
-          <nav aria-label="Mobil menü">
-            {navigation.map(
-              (item, index) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  prefetch={false}
-                                    style={{ "--i": index } as CSSProperties}
-                  aria-current={
-                    isActiveRoute(
-                      pathname,
-                      item.href,
-                    )
-                      ? "page"
-                      : undefined
-                  }
-                  onClick={
-                    closeNavigation
-                  }
-                >
-                  
-
-                  {item.label}
-
-                  <Icon
-                    name="arrow-right"
-                    size={19}
-                  />
-                </Link>
-              ),
-            )}
-          </nav>
-
-          <div className="mobile-auth-panel">
-            <Link
-              href="/favoriler"
-              prefetch={false}
-              className="button button--ghost mobile-favorites-link"
-              onClick={closeNavigation}
-            >
-              <Icon
-                name="heart"
-                size={18}
-              />
-              Favorilerim
-              {favoriteCount > 0 && (
-                <strong>
-                  {favoriteCount}
-                </strong>
-              )}
-            </Link>
-
-            <Link
-              href={ROUTES.cart}
-              prefetch={false}
-              className="button button--ghost"
-              onClick={closeNavigation}
-            >
-              <Icon
-                name="shopping-bag"
-                size={18}
-              />
-
-              Sepet
-
-              {totalCount > 0 && (
-                <strong>
-                  {totalCount}
-                </strong>
-              )}
-            </Link>
-
-            {hasPrimaryCta && (
-              <button
-                type="button"
-                className="button button--accent"
-                onClick={
-                  openQuickQuote
-                }
-              >
-                {primaryCtaLabel}
-
-                <Icon
-                  name="arrow-right"
-                  size={17}
-                />
-              </button>
-            )}
-
+      <MobileMenu
+        open={mobileOpen}
+        onClose={closeNavigation}
+        pathname={pathname}
+        items={navigation}
+        siteName={siteName}
+        logoUrl={logoUrl}
+        logoAlt={logoAlt}
+        contact={settings.contact}
+        favoriteCount={favoriteCount}
+        cartCount={totalCount}
+        onSearch={() => {
+          closeNavigation();
+          setSearchOpen(true);
+        }}
+        ctaLabel={hasPrimaryCta ? primaryCtaLabel : undefined}
+        onCta={hasPrimaryCta ? openQuickQuote : undefined}
+        accountSlot={
+          <>
             {loading ? (
               <div
                 className="mobile-auth-loading"
@@ -1101,9 +1022,9 @@ export default function SiteHeader({
                 </div>
               </>
             )}
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
             <SiteSearch
         open={searchOpen}
